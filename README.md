@@ -10,6 +10,18 @@ DEVTREE is an open-source, code-verified developer passport. It turns repository
 
 > **Alpha software:** scoring rules and database schemas are evolving. Do not expose a local instance to the public internet without reviewing `SECURITY.md` and replacing every example secret.
 
+## Project Origin and Attribution
+
+PEGS is an independent derivative of the open-source DEVTREE project, used under
+the MIT license. The upstream codebase, copyright notice and license are retained;
+the product surface has been replaced with growth records and a scored, living
+skill tree.
+
+- Upstream project: https://github.com/LimaCxu/devtree
+- Upstream copyright: Copyright (c) 2026 DEVTREE contributors
+- Full attribution and modification scope: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- License text: [LICENSE](LICENSE)
+
 ## Product features
 
 - Interactive skill graph with verified, emerging, and undiscovered nodes
