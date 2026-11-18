@@ -1,6 +1,74 @@
 # Changelog
 
-All notable changes to DEVTREE are documented here.
+All notable changes to PEGS are documented here. PEGS is an independent
+derivative of DEVTREE; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## 0.4.0 — 2026-11-18
+
+DevTree removal from the default interface, real data on the skill map, and a
+PEGS visual identity.
+
+- Brand, page title and footer now read PEGS; the scoring modal describes the
+  five-level rubric instead of the legacy level protocol.
+- Legacy modules are hidden (DOM and code retained): GitHub connect, connection
+  status, developer passport, quest section, career boss, scan overlay and the
+  AI settings button.
+- New growth overview card (skills, average score, record count, domains, top
+  skill) replaces the passport card.
+- `src/skill-map.ts` renders the live skill tree with layered layout, parent
+  links, domain filters, score legend and an empty state; `src/overview.ts`
+  feeds the overview card from the same data.
+- The nine static demo skill nodes and static links were removed from
+  `index.html`.
+- No legacy request runs on load when the GitHub entry is hidden.
+
+## 0.3.2 — 2026-11-18
+
+Windows desktop launcher.
+
+- Added `scripts/install-pegs-launcher.ps1`, `scripts/pegs-launch.ps1` and
+  `scripts/pegs-stop.ps1`, plus `assets/pegs.ico`.
+- Launch reuses a healthy server (idempotent), stop terminates it and removes
+  the PID file.
+- Verified end to end in an isolated state directory: first launch `pid=35036`,
+  one process, API `200`; second launch keeps the same PID and process count;
+  stop removes the PID file, leaves zero processes and the API returns `000`.
+- Remaining manual check: browser auto-open on a real desktop double-click.
+
+## 0.3.1 — 2026-11-18
+
+Skill taxonomy and tidy-tree layout.
+
+- `shared/skill-layout.ts`: tidy-tree placement (leaf slots, parents centred over
+  their subtree, per-subtree horizontal bands) with bezier links.
+- Skill tree v2: nodes gain `kind` (domain / skill / platform / project) and
+  cross-domain `related` links; platforms and projects can no longer act as
+  parents.
+- `reclassifyTree()` migrates existing trees in place: only `parentId` and `kind`
+  change, with a `reclassified` event; ids, scores, sources and history are kept.
+- Server prompt adds taxonomy rules and a `taxonomyPath()` normalizer (max depth
+  3, platforms/projects removed, domain anchored).
+- Verified with 55/55 unit tests, typecheck and build, plus 25/25 real DeepSeek
+  end-to-end assertions.
+
+## 0.3.0 — 2026-11-18
+
+AI skill extraction, one fixed rubric, and a dynamic skill tree.
+
+- `shared/skill-rubric.ts`: single rubric — 40 learning / 60 mastered (default) /
+  75 independent / 85 in production / 95 deep mastery — with `snapToRubric`.
+- `shared/skill-tree.ts`: stable name-hash ids, name/alias de-duplication, higher
+  evidence raises a score, `correctsPrevious` allows a lower one, structural
+  placeholder parents, merge, manual score correction and deletion.
+- `server/skill-extraction.ts` and `POST /api/skills/extract`: report text up to
+  20,000 characters, 12 skills per report, 10 requests per minute per IP; allows
+  `api.deepseek.com` as a cloud host.
+- `src/skill-tree.ts`: skill archive section with report import (text, AI report,
+  `.md` / `.txt`), score history, undo snapshots, export and bilingual UI.
+- Fixed an init race: writes now await the initial load so an early report cannot
+  overwrite an existing tree.
+- Verified with 43/43 unit tests, 33/33 end-to-end checks and 21/21 real DeepSeek
+  assertions (nine entities, no rubric corrections).
 
 ## 0.2.2 — 2026-11-17
 
@@ -44,7 +112,39 @@ single-record extraction and scoring are untouched).
 - Tests: 13 new cases for context selection, sufficiency thresholds, goal handling
   and invalid model output (30 total, all passing).
 
+## 0.2.0 — 2026-11-17
+
+Single-record AI growth analysis on top of the growth record module.
+
+- New `GET /api/growth/ai-status` and `POST /api/growth/analyze` (1–3,000
+  characters, 8 requests per minute per IP, account AI settings first, then
+  `PEGS_AI_*` / `OLLAMA_*`).
+- `shared/growth-analysis.ts`: analysis contract with skill key, knowledge
+  points, evidence quote, sufficiency and quote verification.
+- `server/growth-ai.ts`: provider resolution, anti-invention prompt, JSON schema,
+  timeout handling, field normalisation (including Chinese enum aliases) and a
+  verbatim-quote check that rejects invented evidence.
+- `src/growth-ai.ts`: per-record analysis panel with confirm, correct and reject
+  decisions, re-analysis confirmation and JSON export.
+- Verified with 17/17 unit tests and end-to-end checks including the
+  unconfigured path and Chinese UI.
+
+## 0.1.0 — 2026-11-17
+
+PEGS growth records — the first increment on top of the upstream DevTree release.
+
+- `src/growth-store.ts`: versioned `localStorage` envelope
+  (`pegs.growth.records.v1`), per-record validation, newest-first ordering,
+  corrupt-data quarantine and an async repository interface.
+- `src/growth.ts`: record composer, categories, timeline, inline delete
+  confirmation, JSON export, storage warnings and bilingual copy; rendered with
+  DOM APIs only.
+- `src/growth.css` and a `#growth` section with a topbar entry.
+- Verified with 36/36 end-to-end assertions, typecheck and build.
+
 ## 0.1.0-alpha.1 — 2026-08-29
+
+Upstream DEVTREE release; PEGS builds on this codebase.
 
 - GitHub OAuth and encrypted server-side sessions.
 - Evidence V2 scoring with commit-pinned repository and file citations.
