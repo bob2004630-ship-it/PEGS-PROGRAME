@@ -1,0 +1,288 @@
+/* PEGS · Shell refinements (V0.4)
+   Hides the retired DevTree gamification / GitHub passport, styles the real growth
+   overview card, and lets the original skill-map component render live data. */
+
+/* ---------- retire DevTree-only surfaces ---------- */
+
+#syncGithub[hidden],
+#connectionStatus[hidden],
+#profileAvatar[hidden],
+#aiSettingsButton[hidden],
+.passport-card[hidden],
+.quest-section[hidden],
+.boss-section[hidden],
+.scan-overlay[hidden] {
+  display: none !important;
+}
+
+/* ---------- growth overview card ---------- */
+
+.ov-card {
+  justify-self: end;
+  width: min(100%, 380px);
+  background: var(--ink);
+  color: #fff;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 18px 18px 0 #d6dcde;
+}
+
+.ov-card::before {
+  content: "";
+  position: absolute;
+  inset: -40% -60% auto auto;
+  width: 260px;
+  height: 260px;
+  border: 1px solid #27d8d022;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ov-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #3b4750;
+  padding-bottom: 18px;
+}
+
+.ov-tiny {
+  display: block;
+  font: var(--fs-micro) var(--mono);
+  letter-spacing: .14em;
+  color: var(--cyan);
+}
+
+.ov-head strong {
+  display: block;
+  margin-top: 10px;
+  font: 600 32px/1.02 var(--display);
+  letter-spacing: -.045em;
+}
+
+.ov-seal { text-align: right; }
+.ov-seal b { display: block; font: 600 34px/1 var(--display); color: var(--cyan); letter-spacing: -.04em; }
+.ov-seal span { display: block; margin-top: 4px; font: var(--fs-micro) var(--mono); letter-spacing: .16em; color: #71818a; }
+
+.ov-role {
+  margin: 14px 0 0;
+  font: var(--fs-micro) var(--mono);
+  letter-spacing: .12em;
+  color: #93a1a9;
+}
+
+.ov-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 22px;
+  border-top: 1px solid #3b4750;
+  border-bottom: 1px solid #3b4750;
+}
+
+.ov-stats > div { padding: 14px 10px 15px 0; }
+.ov-stats span { display: block; font: var(--fs-micro) var(--mono); letter-spacing: .12em; color: #71818a; }
+.ov-stats b { display: block; margin-top: 6px; font: 600 24px/1 var(--display); letter-spacing: -.03em; }
+
+.ov-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.ov-top span { font: var(--fs-micro) var(--mono); letter-spacing: .12em; color: #71818a; flex: 0 0 auto; }
+.ov-top b { font: 500 var(--fs-ui) var(--mono); color: #d7e0e3; text-align: right; overflow-wrap: anywhere; }
+
+.ov-rubric {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.ov-chip {
+  border: 1px solid #3b4750;
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.ov-chip b { display: block; font: 500 var(--fs-label) var(--mono); color: #9fb0b7; }
+.ov-chip small { display: block; margin-top: 3px; font: 10px var(--mono); color: #64747d; }
+
+.ov-chip[data-band="40"] b { color: var(--amber); }
+.ov-chip[data-band="60"] b { color: #9fc0ad; }
+.ov-chip[data-band="75"] b { color: #8fb4ff; }
+.ov-chip[data-band="85"] b { color: #d7e0e3; }
+.ov-chip[data-band="95"] b { color: var(--cyan); }
+
+.ov-foot {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #3b4750;
+  font: 10px var(--mono);
+  letter-spacing: .12em;
+  color: #71818a;
+}
+
+/* ---------- live skill map ---------- */
+
+.skill-map[hidden] { display: none; }
+
+.tree-toolbar {
+  height: auto;
+  min-height: 54px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.tree-filters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+.tree-toolbar .tree-filters .tree-filter { display: inline-block; }
+
+.tree-toolbar .tree-filters .tree-filter {
+  border: 0;
+  background: none;
+  font: var(--fs-label) var(--mono);
+  letter-spacing: .06em;
+  color: #7c888f;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+
+.tree-toolbar .tree-filter:hover { color: var(--ink); }
+.tree-toolbar .tree-filter.active { background: var(--ink); color: #fff; }
+
+.tree-count { font: var(--fs-micro) var(--mono); letter-spacing: .1em; color: var(--muted); margin-left: auto; }
+
+.legend-inner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; font: var(--fs-micro) var(--mono); color: var(--muted); white-space: nowrap; }
+
+.legend .dot[data-band="40"] { background: var(--amber); }
+.legend .dot[data-band="60"] { background: #55705f; }
+.legend .dot[data-band="75"] { background: var(--blue); }
+.legend .dot[data-band="85"] { background: var(--ink); }
+.legend .dot[data-band="95"] { background: var(--cyan-dark); }
+.legend .dot-structural { background: transparent; border: 1px dashed #8b989e; }
+
+/* the component's own scale behaviour, now driven by node density */
+.skill-node {
+  transform: translate(-50%, -50%) scale(var(--nscale, 1));
+  max-width: 150px;
+}
+.skill-node:hover { transform: translate(-50%, -50%) scale(calc(var(--nscale, 1) * 1.07)); }
+.skill-node > strong {
+  max-width: 150px;
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.skill-node > small { white-space: nowrap; }
+
+.node-ring.empty { border-style: dashed; border-color: #a9b5ba; color: #8b979e; box-shadow: none; }
+.node-ring.empty b { color: #8b979e; font-size: 20px; }
+.skill-node.placeholder { filter: none; opacity: .82; }
+.skill-node.placeholder:hover { opacity: 1; }
+
+.skill-node.hidden { opacity: .12; }
+
+/* ---------- empty state ---------- */
+
+.tree-empty {
+  padding: 64px 24px 68px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.tree-empty[hidden] { display: none; }
+.tree-empty b { display: block; font: 600 var(--fs-h4) var(--display); letter-spacing: -.02em; }
+.tree-empty p { max-width: 520px; margin: 10px auto 0; font-size: var(--fs-body-sm); line-height: 1.8; color: var(--muted); }
+
+.tree-empty-cta {
+  display: inline-block;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--ink);
+  padding: 8px 0;
+  font: var(--fs-label) var(--mono);
+  letter-spacing: .08em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tree-empty-cta:hover { color: var(--cyan-dark); border-color: var(--cyan-dark); }
+
+/* ---------- drawer wording fits the new data ---------- */
+
+.evidence-item p { margin: 6px 0 0; font: var(--fs-micro)/1.7 var(--mono); color: #879198; }
+.capabilities span { font: var(--fs-micro) var(--mono); }
+
+@media (max-width: 900px) {
+  .ov-card { justify-self: start; width: 100%; }
+  .legend-inner { justify-content: flex-start; }
+  .tree-count { margin-left: 0; }
+}
+
+@media (max-width: 620px) {
+  .ov-card { padding: 22px; box-shadow: 10px 10px 0 #d6dcde; }
+  .ov-head strong { font-size: 28px; }
+  .tree-empty { padding: 48px 16px 52px; }
+  .tree-empty b { font-size: var(--fs-h3); }
+  .tree-toolbar .tree-filter { padding: 7px 8px; }
+  .skill-node { max-width: 110px; }
+  .skill-node > strong { max-width: 110px; font-size: 11px; white-space: nowrap; }
+  .skill-node > small { white-space: normal; line-height: 1.4; }
+  /* A dense row of five rings must not collide inside a 390px map. */
+  .node-ring { width: 60px; height: 60px; box-shadow: 0 0 0 3px var(--panel), 0 0 0 4px #0b827f32; }
+  .node-ring:after { inset: 4px; }
+  .node-ring b { font-size: 17px; }
+  .node-ring small { font-size: 9px; }
+}
+
+/* ---------- drawer history + CTA fixes ---------- */
+
+a.primary-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.drawer-title { gap: 16px; }
+.drawer-title > div:first-child { flex: 1; min-width: 0; }
+.drawer-title .level { flex: 0 0 auto; }
+.drawer-title h2 { min-width: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.08; }
+.capabilities .alias-label { background: transparent; color: #879198; padding: 7px 0; letter-spacing: .1em; }
+
+.drawer-history { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+.dh-title { margin: 0 0 10px; font: var(--fs-micro) var(--mono); letter-spacing: .12em; color: #879198; }
+.dh-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; border-top: 1px dashed var(--line); padding: 8px 0; }
+.dh-row:first-of-type { border-top: 0; }
+.dh-row b { font: 500 var(--fs-micro) var(--mono); color: var(--cyan-dark); white-space: nowrap; }
+.dh-row span { font: var(--fs-micro)/1.65 var(--mono); color: #879198; overflow-wrap: anywhere; }
+.dh-empty { margin: 0; font: var(--fs-micro)/1.7 var(--mono); color: #98a3a9; }
+
+/* ---------- V0.3.1 tidy layout ---------- */
+
+/* The canvas is sized from the real leaf count, so a wide tree pans instead of squeezing. */
+.skill-map { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.skill-map::-webkit-scrollbar { height: 8px; }
+.skill-map::-webkit-scrollbar-thumb { background: #c3cdd1; border-radius: 4px; }
+.skill-canvas { position: relative; height: 100%; }
+.skill-canvas > .links { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.skill-node > strong { max-width: 128px; }
+
+.kind-tag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 1px 5px;
+  border: 1px solid #b9c4c8;
+  font: normal var(--fs-micro) var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  color: #7c8a91;
+  background: var(--panel);
+}
+
+.capabilities .alias-label-related { margin-left: 8px; }
+.capabilities .related-chip { background: #eef1f2; color: #526270; border: 1px dashed #b9c4c8; }

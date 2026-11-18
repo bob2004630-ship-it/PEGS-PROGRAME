@@ -1,0 +1,840 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PEGS 字号收敛方案 v1</title><style>
+:root{--ink:#11161d;--muted:#6b7680;--line:#e3e7ea;--blue:#2563eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Times New Roman",SimSun,"宋体",serif;line-height:1.7}
+.wrap{max-width:1060px;margin:0 auto;padding:44px 22px 72px}
+h1{font-size:28px;font-weight:700;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin:0 0 26px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}
+.card h2{font-size:15px;font-weight:700;margin:0 0 4px}
+.card h2 em{font-style:normal;color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
+.lead{font-size:13px;color:#4a5760;margin:0 0 16px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--muted);text-align:left;font-weight:400;border-bottom:1px solid var(--line);padding:7px 8px;letter-spacing:.04em}
+td{font-size:12.5px;padding:7px 8px;border-bottom:1px solid #f1f3f5;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.strong{color:var(--blue);font-weight:700}
+td.dim{color:var(--muted)}
+td.sel{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#3a4750;line-height:1.6}
+td.file{font-size:11px;color:#9aa4aa;white-space:nowrap}
+td.lst{font-size:11.5px;color:#7a858c;text-align:left;line-height:1.7}
+td.lst.acc{color:#2563eb}
+td.lst,td.n{padding-right:14px}
+details.group{border-top:1px solid var(--line);padding:10px 0}
+details.group:first-of-type{border-top:0}
+details.group summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;padding:4px 0;font-size:13px}
+details.group summary::-webkit-details-marker{display:none}
+details.group summary::before{content:"▸";color:var(--blue);font-size:10px}
+details.group[open] summary::before{content:"▾"}
+.meta{font-size:11px;color:var(--muted)}
+.compare{display:grid;gap:14px;margin-top:6px}
+.cmp-row{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:baseline;border-bottom:1px dashed var(--line);padding-bottom:12px}
+.cmp-row:last-child{border-bottom:0}
+.cmp-cap{font-size:11px;color:var(--muted);line-height:1.6}
+.mono{font-family:ui-monospace,Consolas,"DM Mono",monospace;letter-spacing:.08em}
+.now{color:#8a949b}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);margin-left:6px}
+ul.rules{margin:8px 0 0;padding-left:18px;font-size:13px;color:#3f4c50}
+ul.rules li{margin-bottom:7px}
+ul.rules b{color:#11161d}
+code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#f1f4f6;padding:1px 5px;border-radius:3px}
+.check{list-style:none;padding:0;margin:0;font-size:12.5px}
+.check li{padding:8px 0 8px 24px;border-bottom:1px dashed var(--line);position:relative}
+.check li:last-child{border-bottom:0}
+.check li::before{content:"□";position:absolute;left:0;color:var(--blue);font-size:12px}
+.warn li::before{content:"!";color:#c0542f}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.two{grid-template-columns:1fr}.cmp-row{grid-template-columns:1fr;gap:6px}}
+</style></head><body><div class="wrap">
+<h1>PEGS 字号收敛方案 v1</h1>
+<p class="sub">基于 index.html 实测级联（175 处可见文本 / 桌面字号声明逐条核对）· 目标是「抬高下限 + 拉开档位」，不是整体放大</p>
+
+<div class="card">
+  <h2>一句话原则</h2>
+  <p class="lead">把 7–14px 之间挤在一起的 8 个档位收敛成 3 档（11 / 12 / 14），19px 以上的展示级一律不动。<br>
+  收益：<b>117 条声明</b>发生变化，页面最小文字从 7px 抬到 11px（+57%），而展板标题、护照卡、技能树的视觉重量全部保持原样。</p>
+  <table><thead><tr><th>档位</th><th class="n">现在</th><th class="n">建议</th><th class="n">声明数</th><th>用途</th></tr></thead><tbody><tr><td><b>micro · 微标签</b></td><td class="n">7 / 8 / 9</td><td class="n strong">11px</td><td class="n">77</td><td class="dim">MONO 大写标签、单位、计数、证据编号、页脚</td></tr><tr><td><b>label · 标签</b></td><td class="n">10 / 11 / 11.5</td><td class="n strong">12px</td><td class="n">23</td><td class="dim">眉标、按钮、节点名、表头、表单标签</td></tr><tr><td><b>content · 小正文</b></td><td class="n">12 / 13 / 14</td><td class="n strong">14px</td><td class="n">17</td><td class="dim">抽屉正文、时间线正文、说明段、弹窗正文</td></tr><tr><td><b>body · 正文</b></td><td class="n">16</td><td class="n strong">16px</td><td class="n">2</td><td class="dim">lede、任务与目标描述（不动）</td></tr><tr><td><b>subhead · 小标题</b></td><td class="n">17</td><td class="n strong">18px</td><td class="n">1</td><td class="dim">动态区 17px 标题（仅成长时间线）</td></tr><tr><td><b>display · 标题数值</b></td><td class="n">19 / 20 / 22 / 25 / 26 / 30 / 38 / 40 / 42 / 44 / 48 / 56 / 89.3</td><td class="n strong">不动</td><td class="n">19</td><td class="dim">19px 以上，一律不动</td></tr></tbody></table>
+</div>
+
+<div class="card">
+  <h2>改完长什么样 <em>下面第二行是建议值，第一行是现状</em></h2>
+  <div class="compare">
+    <div class="cmp-row">
+      <div class="cmp-cap">微标签<br>8px → 11px</div>
+      <div><div class="mono now" style="font-size:8px">VERIFIED DEVELOPER · 8 EVIDENCE · LV.9</div>
+      <div class="mono" style="font-size:11px;margin-top:8px">VERIFIED DEVELOPER · 8 EVIDENCE · LV.9</div></div>
+    </div>
+    <div class="cmp-row">
+      <div class="cmp-cap">标签 / 按钮<br>10px → 12px</div>
+      <div><div class="mono now" style="font-size:10px">HOW SCORING WORKS · AI BACKEND ENGINEER</div>
+      <div class="mono" style="font-size:12px;margin-top:8px">HOW SCORING WORKS · AI BACKEND ENGINEER</div></div>
+    </div>
+    <div class="cmp-row">
+      <div class="cmp-cap">小正文<br>13px → 14px</div>
+      <div><div class="now" style="font-size:13px;line-height:1.75">添加集成测试与生产可观测性，即可达到 Level 9。</div>
+      <div style="font-size:14px;line-height:1.75;margin-top:6px">添加集成测试与生产可观测性，即可达到 Level 9。</div></div>
+    </div>
+    <div class="cmp-row">
+      <div class="cmp-cap">正文<br>16px 不动</div>
+      <div style="font-size:16px;line-height:1.8">No self-reported skills. No vanity metrics.</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>改动清单（按档位）<em>141 条桌面字号声明，其中 117 条要改</em></h2>
+  <details class="group" open>
+      <summary><b>micro · 微标签</b><span class="meta">77 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">.tiny</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.xp-label</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.verified</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.legend</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.tree-toolbar button</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.tree-count</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.quest-label</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.reward&gt;div</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.connection-status b, .connection-status small</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">#aiResult</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.scan-terminal code</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.scan-actions button</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.growth-composer-head</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-type-label</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-error</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-status-list dd</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-export</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-warning</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-record-time</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-empty span</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-notice</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-card-time</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-card-snapshot</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-empty span</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-summary</td>
+        <td class="n">9px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.passport-seal span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.passport-stats span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.node-ring small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.skill-node&gt;small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.map-hint</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.reward&gt;span,.reward&gt;small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.bar-head</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">footer</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.drawer-title span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.level span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.confidence</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.capabilities span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-head span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-item&gt;span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-item code</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.next-level span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.settings-toggle</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.connection-status button</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.roadmap article span, .roadmap article small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-settings label&gt;span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-settings label small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-safety</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-actions button</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.scan-steps li</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.growth-types legend</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-hint</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-status-list dt</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-note</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-count</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-record-time small</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-tag</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-delete, .growth-confirm-yes, .growth-confirm-cancel</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-confirm-text</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-entry</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-status</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-ghost</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-model</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-card-progress span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-node</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-suff</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-state</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-edited</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-facts dt</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-quote-flag</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-points span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-decision</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-edit label span</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-card-hint</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-chip</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-analyze</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.ai-finding-toggle</td>
+        <td class="n">8px</td>
+        <td class="n strong">11px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.passport-actions button</td>
+        <td class="n">7px</td>
+        <td class="n strong">11px</td>
+        <td class="file">runtime</td>
+      </tr></tbody></table>
+    </details><details class="group" open>
+      <summary><b>label · 标签</b><span class="meta">23 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">.ai-facts dd</td>
+        <td class="n">11.5px</td>
+        <td class="n strong">12px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.avatar</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.primary-btn,.reward button</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.passport-stats b</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-item p</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.roadmap article p</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-edit input, .ai-edit select</td>
+        <td class="n">11px</td>
+        <td class="n strong">12px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.scan-state</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.eyebrow</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.text-btn</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.role</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.skill-node&gt;strong</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.objectives label</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.bar-row b</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.modal li b</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.toast</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.language-toggle</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.boss-form input, .boss-form textarea</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.roadmap article b</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.ai-settings input, .ai-settings select</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.growth-save</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.ai-facts dd small</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-summary::before</td>
+        <td class="n">10px</td>
+        <td class="n strong">12px</td>
+        <td class="file">growth-ai</td>
+      </tr></tbody></table>
+    </details><details class="group" >
+      <summary><b>content · 小正文</b><span class="meta">17 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">footer .brand</td>
+        <td class="n">14px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.modal p</td>
+        <td class="n">14px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.ai-finding-name</td>
+        <td class="n">14px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.boss-copy h2 span</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-drawer&gt;p:not(.eyebrow)</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.scan-terminal p:not(.eyebrow)</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.growth-content</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-record-text</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-empty b</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.ai-card-summary</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-empty b</td>
+        <td class="n">13px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.reward&gt;strong small</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.next-level p</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.modal li</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.ai-settings&gt;p:not(.eyebrow)</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.growth-intro</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-intro</td>
+        <td class="n">12px</td>
+        <td class="n strong">14px</td>
+        <td class="file">growth-ai</td>
+      </tr></tbody></table>
+    </details><details class="group" >
+      <summary><b>body · 正文</b><span class="meta">2 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">.lede</td>
+        <td class="n">16px</td>
+        <td class="n strong">16px</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.growth-record-time b</td>
+        <td class="n">16px</td>
+        <td class="n strong">16px</td>
+        <td class="file">growth</td>
+      </tr></tbody></table>
+    </details><details class="group" >
+      <summary><b>subhead · 小标题</b><span class="meta">1 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">.growth-timeline-head h3</td>
+        <td class="n">17px</td>
+        <td class="n strong">18px</td>
+        <td class="file">growth</td>
+      </tr></tbody></table>
+    </details><details class="group" >
+      <summary><b>display · 标题数值</b><span class="meta">19 条声明</span></summary>
+      <table><thead><tr><th>选择器</th><th class="n">现在</th><th class="n">建议</th><th>文件</th></tr></thead><tbody><tr>
+        <td class="sel">.level b</td>
+        <td class="n">48px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.drawer-title h2</td>
+        <td class="n">44px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.ai-settings h2</td>
+        <td class="n">42px</td>
+        <td class="n strong">—</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.scan-terminal h2</td>
+        <td class="n">42px</td>
+        <td class="n strong">—</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.quest-main h2</td>
+        <td class="n">40px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.modal h2</td>
+        <td class="n">40px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.passport-head strong</td>
+        <td class="n">38px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.fingerprint</td>
+        <td class="n">38px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.reward&gt;strong</td>
+        <td class="n">38px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.drawer-close,.modal button</td>
+        <td class="n">30px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.passport-seal</td>
+        <td class="n">26px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.quest-icon</td>
+        <td class="n">26px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.scan-orbit b</td>
+        <td class="n">26px</td>
+        <td class="n strong">—</td>
+        <td class="file">runtime</td>
+      </tr><tr>
+        <td class="sel">.node-ring b</td>
+        <td class="n">25px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.growth-ai-head h3</td>
+        <td class="n">22px</td>
+        <td class="n strong">—</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.fog</td>
+        <td class="n">20px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.evidence-drawer h3</td>
+        <td class="n">20px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr><tr>
+        <td class="sel">.ai-card-progress b</td>
+        <td class="n">20px</td>
+        <td class="n strong">—</td>
+        <td class="file">growth-ai</td>
+      </tr><tr>
+        <td class="sel">.skill-node.small .node-ring b</td>
+        <td class="n">19px</td>
+        <td class="n strong">—</td>
+        <td class="file">style</td>
+      </tr></tbody></table>
+    </details>
+</div>
+
+<div class="card">
+  <h2>按模块看影响面</h2>
+  <table><thead><tr><th>模块</th><th class="n">文本处数</th><th class="n">现字号</th><th class="n">改后</th><th class="n">变动处</th></tr></thead><tbody><tr><td>技能树</td><td class="n">43</td><td class="lst">8 · 9 · 10 · 19 · 20 · 25</td><td class="lst acc">11 · 12 · 19 · 20 · 25</td><td class="n dim">32</td></tr><tr><td>任务卡</td><td class="n">21</td><td class="lst">8 · 9 · 10 · 11 · 12 · 16 · 26 · 38 · 40</td><td class="lst acc">11 · 12 · 14 · 16 · 26 · 38 · 40</td><td class="n dim">17</td></tr><tr><td>其他</td><td class="n">20</td><td class="lst">8 · 9 · 10 · 12 · 13 · 20 · 30 · 44 · 48 · 56</td><td class="lst acc">11 · 12 · 14 · 20 · 30 · 44 · 48 · 56</td><td class="n dim">14</td></tr><tr><td>护照卡</td><td class="n">16</td><td class="lst">7 · 8 · 9 · 10 · 11 · 26 · 38</td><td class="lst acc">11 · 12 · 26 · 38</td><td class="n dim">13</td></tr><tr><td>职业 Boss</td><td class="n">15</td><td class="lst">8 · 10 · 11 · 13 · 16 · 56</td><td class="lst acc">11 · 12 · 14 · 16 · 56</td><td class="n dim">13</td></tr><tr><td>AI 设置</td><td class="n">14</td><td class="lst">8 · 10 · 12 · 30 · 42</td><td class="lst acc">11 · 12 · 14 · 30 · 42</td><td class="n dim">12</td></tr><tr><td>Hero</td><td class="n">12</td><td class="lst">8 · 9 · 10 · 11 · 16 · 89.3</td><td class="lst acc">11 · 12 · 16 · 89.3</td><td class="n dim">8</td></tr><tr><td>扫描层</td><td class="n">11</td><td class="lst">8 · 9 · 10 · 13 · 26 · 42</td><td class="lst acc">11 · 12 · 14 · 26 · 42</td><td class="n dim">9</td></tr><tr><td>计分弹窗</td><td class="n">10</td><td class="lst">10 · 12 · 14 · 30 · 40</td><td class="lst acc">12 · 14 · 30 · 40</td><td class="n dim">6</td></tr><tr><td>顶栏</td><td class="n">9</td><td class="lst">8 · 10 · 11 · 16</td><td class="lst acc">11 · 12 · 16</td><td class="n dim">7</td></tr><tr><td>页脚</td><td class="n">4</td><td class="lst">8 · 14</td><td class="lst acc">11 · 14</td><td class="n dim">2</td></tr></tbody></table>
+  <p class="lead" style="margin:12px 0 0">变动最集中的是顶栏、护照卡、技能树三处 —— 它们同时也是固定高度容器，所以要逐一看溢出（见下）。</p>
+</div>
+
+<div class="card">
+  <h2>配套三项（只改字号不够）</h2>
+  <ul class="rules">
+    <li><b>字距</b>：<code>.08em / .1em / .14em</code> 是给 8px 大写调的，抬到 11–12px 会显得散。统一降到 <code>.06em</code>；块级标签 <code>.14em → .12em</code>；中文标签直接去掉字距（中文字距一放大就散成一排字）。</li>
+    <li><b>行高</b>：MONO 标签 11–12px 用 <code>1.5</code>；content 14px 用 <code>1.7</code>；body 16px 保持 <code>1.8</code>。现在 <code>1.45 / 1.55 / 1.6 / 1.75 / 1.8</code> 混用，会把行距差异放大成人眼可见的「忽紧忽松」。</li>
+    <li><b>中文栈</b>：现在 body 只有 <code>Manrope</code>，中文全部落到系统默认（Windows 上通常是微软雅黑，Mac 上是苹方）。建议显式写 <code>--body: 'Manrope', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif</code> —— 这里<b>不建议用宋体</b>：11–14px 的宋体在 Windows 上横细竖粗、抗锯齿差，比雅黑更糊；你要的宋体 + Times 更适合文档类页面，不适合这套 UI。若坚持宋体，中文档位需整体 +1px（micro 12 / label 13）。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>必须复查的固定高度容器 <em>这些写死了 px，字号一涨就可能裁切或换行</em></h2>
+  <ul class="check warn">
+    <li><code>.passport-card</code> 固定 500px 高 + <code>overflow:hidden</code>：标签行整体高约 +14px，是最可能被裁的地方，成品要肉眼确认右下 VERIFIED BY CODE 没被切。</li>
+    <li><code>.tree-toolbar</code> 54px 固定高：9px→11px 后仍单行（上下 padding 9px），但三个筛选项变宽，窄屏要确认不换行。</li>
+    <li><code>.topbar</code> 72px 固定高：品牌 16px 不动，右侧按钮 7→11px，仍在 72px 内单行。</li>
+    <li><code>.node-ring</code> 92 / 69px 圆：中间数字不动，只有 LV 标签 8→11px，圆内仍有余量。</li>
+    <li><code>.quest-card</code> 三栏 90 / 1fr / 280px：右侧 reward 列 8→11px，280px 够用，但要确认 <code>+320 XP</code> 那行不挤。</li>
+    <li><code>.legend</code> 9→11px 后三个图例变宽，与右侧标题同一行，1000px 左右宽度要看是否折行。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>实施步骤</h2>
+  <ul class="check">
+    <li>在 <code>:root</code> 加 4 个令牌：<code>--fs-micro:11px</code> / <code>--fs-label:12px</code> / <code>--fs-content:14px</code> / <code>--fs-body:16px</code>。</li>
+    <li>把 117 条声明里的字面量换成令牌（含 <code>font:</code> 简写，如 <code>font:500 11px var(--mono)</code> → <code>font:500 var(--fs-micro) var(--mono)</code>），只动 4 个 css 文件，不动 DOM。</li>
+    <li>同步调字距与行高（上面三项），中文标签单独一条 <code>:lang(zh)</code> 或 <code>[data-locale=zh]</code> 覆盖。</li>
+    <li>回归：<code>npm run build</code> + 1440 / 900 / 390 三档视口截图，重点看上面 6 个容器。</li>
+  </ul>
+  <p class="lead" style="margin:14px 0 0">不想一次改这么多也可以走保守版：只把 73 处 ≤9px 抬到 11px（不碰 10/11/12/13/14），观察两天再决定要不要继续收敛。</p>
+</div>
+</div></body></html>

@@ -1,0 +1,2520 @@
+[
+  {
+    "order": 0,
+    "text": "!doctype html>",
+    "tag": "#root",
+    "path": "#root",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 5,
+    "text": "PEGS — Personal Engineer Growth System",
+    "tag": "title",
+    "path": "#root > html > head > title",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 17,
+    "text": "PEGS",
+    "tag": "a",
+    "path": "#root > html > body > header.topbar > a.brand",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 18,
+    "text": "P/",
+    "tag": "span",
+    "path": "#root > html > body > header.topbar > a.brand > span.brand-mark",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 21,
+    "text": "DEMO INDEX",
+    "tag": "span",
+    "path": "#root > html > body > header.topbar > div.scan-state > span#scanState",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 22,
+    "text": "READY",
+    "tag": "span",
+    "path": "#root > html > body > header.topbar > div.scan-state > span#scanTime.muted",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 25,
+    "text": "GROWTH LOG",
+    "tag": "span",
+    "path": "#root > html > body > header.topbar > div.top-actions > a#growthEntry.growth-entry > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 26,
+    "text": "↘",
+    "tag": "span",
+    "path": "#root > html > body > header.topbar > div.top-actions > a#growthEntry.growth-entry > span.growth-entry-mark",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 27,
+    "text": "中",
+    "tag": "button",
+    "path": "#root > html > body > header.topbar > div.top-actions > button#languageToggle.language-toggle",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".language-toggle",
+      "value": "10px",
+      "file": "src/runtime.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 28,
+    "text": "AI",
+    "tag": "button",
+    "path": "#root > html > body > header.topbar > div.top-actions > button#aiSettingsButton.settings-toggle",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".settings-toggle",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:500 8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 29,
+    "text": "LC",
+    "tag": "button",
+    "path": "#root > html > body > header.topbar > div.top-actions > button#profileAvatar.avatar",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".avatar",
+      "value": "11px",
+      "file": "src/style.css",
+      "from": "font:500 11px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 33,
+    "text": "DEVELOPER PASSPORT / VERIFIED BY CODE",
+    "tag": "p",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 35,
+    "text": "Your code becomes",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > h1 > span",
+    "size": 89.3,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 37,
+    "text": "your skill tree.",
+    "tag": "em",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > h1 > em",
+    "size": 89.3,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 39,
+    "text": "No self-reported skills. No vanity metrics.",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > p.lede > span",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 41,
+    "text": "Every level is verified by the code you ship.",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > p.lede > span",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 44,
+    "text": "CONNECT GITHUB",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div.hero-actions > button#syncGithub.primary-btn > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 45,
+    "text": "↗",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div.hero-actions > button#syncGithub.primary-btn > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 47,
+    "text": "HOW SCORING WORKS",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div.hero-actions > button#explainBtn.text-btn > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 48,
+    "text": "→",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div.hero-actions > button#explainBtn.text-btn > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 52,
+    "text": "Checking local services…",
+    "tag": "b",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div#connectionStatus.connection-status > div > b#connectionTitle",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".connection-status b",
+      "value": "9px",
+      "file": "src/runtime.css",
+      "from": "font:9px/1.45 var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 53,
+    "text": "Reading your GitHub connection and latest scan.",
+    "tag": "small",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div#connectionStatus.connection-status > div > small#connectionDetail",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".connection-status small",
+      "value": "9px",
+      "file": "src/runtime.css",
+      "from": "font:9px/1.45 var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 54,
+    "text": "DISCONNECT",
+    "tag": "button",
+    "path": "#root > html > body > main > section.hero > div.hero-copy > div#connectionStatus.connection-status > button#logoutButton",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".connection-status button",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 58,
+    "text": "VERIFIED DEVELOPER",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-head > div > span.tiny",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".tiny",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 59,
+    "text": "LIAM CHEN",
+    "tag": "strong",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-head > div > strong#passportName",
+    "size": 38,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".passport-head strong",
+      "value": "38px",
+      "file": "src/style.css",
+      "from": "font:600 38px/.9 var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 62,
+    "text": "31",
+    "tag": "b",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-head > div.passport-seal > b#overallLevel",
+    "size": 26,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 63,
+    "text": "LV",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-head > div.passport-seal > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".passport-seal span",
+      "value": "8px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 64,
+    "text": "AI BACKEND ENGINEER",
+    "tag": "div",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.role",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".role",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 66,
+    "text": "0 XP",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.xp-label > span#xpCurrent",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 67,
+    "text": "1,000",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.xp-label > span#xpNext",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 72,
+    "text": "TOP SKILL",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-stats > div > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".passport-stats span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 73,
+    "text": "PYTHON 92",
+    "tag": "b",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-stats > div > b#topSkill",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".passport-stats b",
+      "value": "11px",
+      "file": "src/style.css",
+      "from": "font:500 11px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 75,
+    "text": "REPOSITORIES",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-stats > div > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".passport-stats span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 76,
+    "text": "12 VERIFIED",
+    "tag": "b",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.passport-stats > div > b#repoCount",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".passport-stats b",
+      "value": "11px",
+      "file": "src/style.css",
+      "from": "font:500 11px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 78,
+    "text": "PUBLISH PASSPORT",
+    "tag": "button",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div#passportActions.passport-actions > button#publishPassport",
+    "size": 7,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".passport-actions button",
+      "value": "7px",
+      "file": "src/runtime.css",
+      "from": "font:7px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 79,
+    "text": "COPY LINK",
+    "tag": "button",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div#passportActions.passport-actions > button#sharePassport",
+    "size": 7,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".passport-actions button",
+      "value": "7px",
+      "file": "src/runtime.css",
+      "from": "font:7px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 80,
+    "text": "⌁⌁⌁ ⌁◉⌁ ⌁⌁⌁",
+    "tag": "div",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.fingerprint",
+    "size": 38,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".fingerprint",
+      "value": "38px",
+      "file": "src/style.css",
+      "from": "font:38px/0.65 var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 84,
+    "text": "◆",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.verified > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 85,
+    "text": "VERIFIED BY CODE",
+    "tag": "span",
+    "path": "#root > html > body > main > section.hero > div.passport-card > div.verified > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 89,
+    "text": "SKILL GRAPH / LIVE",
+    "tag": "p",
+    "path": "#root > html > body > main > section#tree.workspace > div.section-heading > div > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 90,
+    "text": "What your code proves.",
+    "tag": "h2",
+    "path": "#root > html > body > main > section#tree.workspace > div.section-heading > div > h2",
+    "size": 56,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".section-heading h2",
+      "value": "clamp(34px,4vw,56px)",
+      "file": "src/style.css",
+      "from": "font:600 clamp(34px,4vw,56px) var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 94,
+    "text": "VERIFIED",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.section-heading > div.legend > span > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 97,
+    "text": "EMERGING",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.section-heading > div.legend > span > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 100,
+    "text": "UNDISCOVERED",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.section-heading > div.legend > span > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 103,
+    "text": "ALL DOMAINS",
+    "tag": "button",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.tree-toolbar > button.active",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".tree-toolbar button",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 104,
+    "text": "BACKEND",
+    "tag": "button",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.tree-toolbar > button",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".tree-toolbar button",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 105,
+    "text": "AI ENGINEERING",
+    "tag": "button",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.tree-toolbar > button",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".tree-toolbar button",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 106,
+    "text": "14 / 32 NODES DISCOVERED",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.tree-toolbar > span.tree-count",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".tree-count",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 112,
+    "text": "92",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.root > span.node-ring > b",
+    "size": 25,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".node-ring b",
+      "value": "25px",
+      "file": "src/style.css",
+      "from": "font:500 25px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 113,
+    "text": "LV.9",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.root > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 114,
+    "text": "PYTHON",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.root > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 115,
+    "text": "8 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.root > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 118,
+    "text": "84",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > span.node-ring > b",
+    "size": 25,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".node-ring b",
+      "value": "25px",
+      "file": "src/style.css",
+      "from": "font:500 25px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 119,
+    "text": "LV.8",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 120,
+    "text": "FASTAPI",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 121,
+    "text": "6 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 124,
+    "text": "82",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > span.node-ring > b",
+    "size": 25,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".node-ring b",
+      "value": "25px",
+      "file": "src/style.css",
+      "from": "font:500 25px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 125,
+    "text": "LV.8",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 126,
+    "text": "API DESIGN",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 127,
+    "text": "5 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 130,
+    "text": "68",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging > span.node-ring > b",
+    "size": 25,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".node-ring b",
+      "value": "25px",
+      "file": "src/style.css",
+      "from": "font:500 25px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 131,
+    "text": "LV.6",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 132,
+    "text": "LLM",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 133,
+    "text": "4 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 136,
+    "text": "28",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > b",
+    "size": 19,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node.small .node-ring b",
+      "value": "19px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 137,
+    "text": "LV.2",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 138,
+    "text": "TESTING",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 139,
+    "text": "1 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 142,
+    "text": "76",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.small > span.node-ring > b",
+    "size": 19,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node.small .node-ring b",
+      "value": "19px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 143,
+    "text": "LV.7",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.small > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 144,
+    "text": "DATABASES",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.small > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 145,
+    "text": "4 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.small > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 148,
+    "text": "54",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > b",
+    "size": 19,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node.small .node-ring b",
+      "value": "19px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 149,
+    "text": "LV.5",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 150,
+    "text": "RAG",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 151,
+    "text": "3 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 154,
+    "text": "41",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > b",
+    "size": 19,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node.small .node-ring b",
+      "value": "19px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 155,
+    "text": "LV.4",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 156,
+    "text": "AGENTS",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 157,
+    "text": "2 EVIDENCE",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.emerging.small > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 160,
+    "text": "?",
+    "tag": "b",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.locked.small > span.node-ring > b",
+    "size": 19,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node.small .node-ring b",
+      "value": "19px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 161,
+    "text": "LOCKED",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.locked.small > span.node-ring > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".node-ring small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 162,
+    "text": "EVALUATION",
+    "tag": "strong",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.locked.small > strong",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".skill-node>strong",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 163,
+    "text": "NO SIGNAL",
+    "tag": "small",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > button.skill-node.locked.small > small",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".skill-node>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 165,
+    "text": "???",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > div.fog.fog-left > span",
+    "size": 20,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 167,
+    "text": "???",
+    "tag": "span",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > div.skill-map > div.fog.fog-right > span",
+    "size": 20,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 168,
+    "text": "SELECT A NODE TO INSPECT ITS CODE EVIDENCE",
+    "tag": "p",
+    "path": "#root > html > body > main > section#tree.workspace > div.tree-panel > p.map-hint",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".map-hint",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 172,
+    "text": "NEW QUEST UNLOCKED",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-label > span",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 175,
+    "text": "⚔",
+    "tag": "div",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-icon",
+    "size": 26,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".quest-icon",
+      "value": "26px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 177,
+    "text": "GROWTH OPPORTUNITY / TESTING",
+    "tag": "p",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > p.eyebrow.amber",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 178,
+    "text": "The Testing Dungeon",
+    "tag": "h2",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > h2#questTitle",
+    "size": 40,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".quest-main h2",
+      "value": "40px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 179,
+    "text": "Your FastAPI foundations are strong. Your test coverage isn't. Add a reliable safety net to DustGuard.",
+    "tag": "p",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > p#questDescription",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 183,
+    "text": "Configure pytest",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 184,
+    "text": "+60 XP",
+    "tag": "em",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > em",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 187,
+    "text": "Add API integration tests",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 188,
+    "text": "+100 XP",
+    "tag": "em",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > em",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 191,
+    "text": "Mock LLM responses",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 192,
+    "text": "+80 XP",
+    "tag": "em",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > em",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 195,
+    "text": "Reach 80% module coverage",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 196,
+    "text": "+80 XP",
+    "tag": "em",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > div.quest-main > div#questObjectives.objectives > label > em",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 198,
+    "text": "ESTIMATED REWARD",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".reward>span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px/1.5 var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 199,
+    "text": "+320",
+    "tag": "strong",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > strong#questReward",
+    "size": 38,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".reward>strong",
+      "value": "38px",
+      "file": "src/style.css",
+      "from": "font:500 38px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 200,
+    "text": "XP",
+    "tag": "small",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > strong#questReward > small",
+    "size": 12,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".reward>strong small",
+      "value": "12px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 201,
+    "text": "TESTING",
+    "tag": "div",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > div#questTarget",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".reward>div",
+      "value": "9px",
+      "file": "src/style.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 202,
+    "text": "LV.2 → LV.4",
+    "tag": "b",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > div#questTarget > b",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 204,
+    "text": "ACCEPT QUEST",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > button#acceptQuest > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 205,
+    "text": "→",
+    "tag": "span",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > button#acceptQuest > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 206,
+    "text": "Final reward depends on code verification.",
+    "tag": "small",
+    "path": "#root > html > body > main > section.quest-section > div.quest-card > aside.reward > small#questNote",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".reward>small",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px/1.5 var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 209,
+    "text": "CAREER BOSS / TARGET ROLE",
+    "tag": "p",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 211,
+    "text": "AI Engineer",
+    "tag": "strong",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > h2 > strong#bossRole",
+    "size": 56,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 212,
+    "text": "LV.50",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > h2 > span",
+    "size": 13,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".boss-copy h2 span",
+      "value": "13px",
+      "file": "src/style.css",
+      "from": "font:400 13px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 213,
+    "text": "You're 63% ready. Close the evidence gaps that matter most.",
+    "tag": "p",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > p#bossDescription",
+    "size": 16,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 218,
+    "text": "GENERATE QUEST LINE",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > form#bossForm.boss-form > button.primary-btn > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 219,
+    "text": "→",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div.boss-copy > form#bossForm.boss-form > button.primary-btn > span",
+    "size": 11,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 223,
+    "text": "SKILL",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-head > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 224,
+    "text": "YOU",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-head > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 225,
+    "text": "TARGET",
+    "tag": "span",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-head > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 227,
+    "text": "Python",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 233,
+    "text": "LLM",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 239,
+    "text": "RAG",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 245,
+    "text": "Agents",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 251,
+    "text": "Evaluation",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row.gap > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 257,
+    "text": "MLOps",
+    "tag": "b",
+    "path": "#root > html > body > main > section.boss-section > div > div#bossBars.boss-bars > div.bar-row.gap > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".bar-row b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 264,
+    "text": "DEVTREE",
+    "tag": "a",
+    "path": "#root > html > body > footer > a.brand",
+    "size": 14,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": "footer .brand",
+      "value": "14px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 265,
+    "text": "D/",
+    "tag": "span",
+    "path": "#root > html > body > footer > a.brand > span.brand-mark",
+    "size": 14,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 266,
+    "text": "SKILLS ARE CLAIMS. CODE IS EVIDENCE.",
+    "tag": "p",
+    "path": "#root > html > body > footer > p",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 267,
+    "text": "© 2026 / BUILD 0.2",
+    "tag": "span",
+    "path": "#root > html > body > footer > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 270,
+    "text": "×",
+    "tag": "button",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > button#drawerClose.drawer-close",
+    "size": 30,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".drawer-close",
+      "value": "30px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 271,
+    "text": "VERIFIED SKILL / CODE EVIDENCE",
+    "tag": "p",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 274,
+    "text": "FASTAPI",
+    "tag": "h2",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.drawer-title > div > h2#skillTitle",
+    "size": 44,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".drawer-title h2",
+      "value": "44px",
+      "file": "src/style.css",
+      "from": "font:600 44px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 275,
+    "text": "LATEST VERIFIED SCAN",
+    "tag": "span",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.drawer-title > div > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".drawer-title span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 277,
+    "text": "8",
+    "tag": "b",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.drawer-title > div.level > b#skillLevel",
+    "size": 48,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".level b",
+      "value": "48px",
+      "file": "src/style.css",
+      "from": "font:500 48px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 278,
+    "text": "LEVEL",
+    "tag": "span",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.drawer-title > div.level > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".level span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 280,
+    "text": "AI CONFIDENCE",
+    "tag": "span",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.confidence > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 281,
+    "text": "94%",
+    "tag": "b",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.confidence > b#skillConfidence",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 284,
+    "text": "Why am I Level 8?",
+    "tag": "h3",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > h3#whyHeading",
+    "size": 20,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".evidence-drawer h3",
+      "value": "20px",
+      "file": "src/style.css",
+      "from": "font:600 20px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 285,
+    "text": "Your repositories show repeated production use of async APIs, dependency injection, middleware, authentication and streaming responses.",
+    "tag": "p",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > p#skillReason",
+    "size": 13,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".evidence-drawer>p:not(.eyebrow)",
+      "value": "13px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 288,
+    "text": "Code evidence",
+    "tag": "h3",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.evidence-head > h3",
+    "size": 20,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".evidence-drawer h3",
+      "value": "20px",
+      "file": "src/style.css",
+      "from": "font:600 20px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 289,
+    "text": "06 SIGNALS",
+    "tag": "span",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.evidence-head > span#evidenceCount",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".evidence-head span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 292,
+    "text": "NEXT LEVEL",
+    "tag": "span",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.next-level > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".next-level span",
+      "value": "8px",
+      "file": "src/style.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 293,
+    "text": "Add integration tests and production observability to reach Level 9.",
+    "tag": "p",
+    "path": "#root > html > body > aside#evidenceDrawer.evidence-drawer > div.next-level > p#nextLevel",
+    "size": 12,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".next-level p",
+      "value": "12px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 296,
+    "text": "×",
+    "tag": "button",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > button#aiSettingsClose.drawer-close",
+    "size": 30,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".drawer-close",
+      "value": "30px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 297,
+    "text": "AI REVIEW / ACCOUNT SETTINGS",
+    "tag": "p",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 298,
+    "text": "Choose where code review runs.",
+    "tag": "h2",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > h2",
+    "size": 42,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".ai-settings h2",
+      "value": "42px",
+      "file": "src/runtime.css",
+      "from": "font:600 42px/.98 var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 299,
+    "text": "Local Ollama keeps code on this machine. Cloud-compatible providers send selected evidence snippets to the configured API.",
+    "tag": "p",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > p",
+    "size": 12,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-settings>p:not(.eyebrow)",
+      "value": "12px",
+      "file": "src/runtime.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 302,
+    "text": "PROVIDER",
+    "tag": "span",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-settings label>span",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 304,
+    "text": "Ollama · Local",
+    "tag": "option",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label > select#aiProvider > option",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 305,
+    "text": "OpenAI-compatible API",
+    "tag": "option",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label > select#aiProvider > option",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 307,
+    "text": "BASE URL",
+    "tag": "span",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-settings label>span",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 310,
+    "text": "MODEL",
+    "tag": "span",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-settings label>span",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 313,
+    "text": "API KEY",
+    "tag": "span",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > label#aiKeyField > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-settings label>span",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 317,
+    "text": "◆",
+    "tag": "b",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > div.ai-safety > b",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 318,
+    "text": "Keys are encrypted on the server and never returned to the browser.",
+    "tag": "span",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > div.ai-safety > span",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 320,
+    "text": "TEST CONNECTION",
+    "tag": "button",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > div.ai-actions > button#testAi",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-actions button",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 321,
+    "text": "SAVE SETTINGS",
+    "tag": "button",
+    "path": "#root > html > body > aside#aiSettings.ai-settings > form#aiSettingsForm > div.ai-actions > button",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".ai-actions button",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 325,
+    "text": "×",
+    "tag": "button",
+    "path": "#root > html > body > div#scoreModal.modal > div > button#modalClose",
+    "size": 30,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".modal button",
+      "value": "30px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 326,
+    "text": "SCORING PROTOCOL",
+    "tag": "p",
+    "path": "#root > html > body > div#scoreModal.modal > div > p.eyebrow",
+    "size": 14,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".modal p",
+      "value": "14px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 327,
+    "text": "Levels are earned, never selected.",
+    "tag": "h2",
+    "path": "#root > html > body > div#scoreModal.modal > div > h2",
+    "size": 40,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".modal h2",
+      "value": "40px",
+      "file": "src/style.css",
+      "from": "font:600 40px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 328,
+    "text": "DEVTREE reads implementation patterns across your repositories, weighs complexity and repetition, then links every conclusion to inspectable code.",
+    "tag": "p",
+    "path": "#root > html > body > div#scoreModal.modal > div > p",
+    "size": 14,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".modal p",
+      "value": "14px",
+      "file": "src/style.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 331,
+    "text": "01",
+    "tag": "b",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".modal li b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 332,
+    "text": "Code is indexed without storing secrets.",
+    "tag": "span",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > span",
+    "size": 12,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 334,
+    "text": "02",
+    "tag": "b",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".modal li b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 335,
+    "text": "Capabilities are extracted with file-level citations.",
+    "tag": "span",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > span",
+    "size": 12,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 337,
+    "text": "03",
+    "tag": "b",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > b",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".modal li b",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 338,
+    "text": "Evidence is scored for depth, repetition and recency.",
+    "tag": "span",
+    "path": "#root > html > body > div#scoreModal.modal > div > ol > li > span",
+    "size": 12,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  },
+  {
+    "order": 341,
+    "text": "REPOSITORY SCAN / LIVE",
+    "tag": "p",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > p.eyebrow",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "500",
+    "rule": {
+      "selector": ".eyebrow",
+      "value": "10px",
+      "file": "src/style.css",
+      "from": "font:500 10px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 344,
+    "text": "0%",
+    "tag": "b",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > div.scan-orbit > b#scanPercent",
+    "size": 26,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".scan-orbit b",
+      "value": "26px",
+      "file": "src/runtime.css",
+      "from": "font:600 26px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 345,
+    "text": "Preparing your scan…",
+    "tag": "h2",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > h2#scanTitle",
+    "size": 42,
+    "family": "var(--display)",
+    "weight": "600",
+    "rule": {
+      "selector": ".scan-terminal h2",
+      "value": "42px",
+      "file": "src/runtime.css",
+      "from": "font:600 42px var(--display)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 346,
+    "text": "The worker will report each verified stage.",
+    "tag": "p",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > p#scanDetail",
+    "size": 13,
+    "family": "Manrope",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-terminal p:not(.eyebrow)",
+      "value": "13px",
+      "file": "src/runtime.css"
+    },
+    "inherited": false
+  },
+  {
+    "order": 349,
+    "text": "QUEUED",
+    "tag": "code",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > code#scanLog",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-terminal code",
+      "value": "9px",
+      "file": "src/runtime.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 351,
+    "text": "Repositories",
+    "tag": "li",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > ol#scanSteps.scan-steps > li",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-steps li",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 352,
+    "text": "Code evidence",
+    "tag": "li",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > ol#scanSteps.scan-steps > li",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-steps li",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 353,
+    "text": "Local AI review",
+    "tag": "li",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > ol#scanSteps.scan-steps > li",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-steps li",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 354,
+    "text": "Skill graph",
+    "tag": "li",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > ol#scanSteps.scan-steps > li",
+    "size": 8,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-steps li",
+      "value": "8px",
+      "file": "src/runtime.css",
+      "from": "font:8px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 356,
+    "text": "RETRY SCAN",
+    "tag": "button",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > div.scan-actions > button#scanRetry",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-actions button",
+      "value": "9px",
+      "file": "src/runtime.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 357,
+    "text": "CLOSE",
+    "tag": "button",
+    "path": "#root > html > body > div#scanOverlay.scan-overlay > div.scan-terminal > div.scan-actions > button#scanClose",
+    "size": 9,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": {
+      "selector": ".scan-actions button",
+      "value": "9px",
+      "file": "src/runtime.css",
+      "from": "font:9px var(--mono)"
+    },
+    "inherited": false
+  },
+  {
+    "order": 359,
+    "text": "◆",
+    "tag": "span",
+    "path": "#root > html > body > div#toast.toast > span",
+    "size": 10,
+    "family": "var(--mono)",
+    "weight": "400",
+    "rule": null,
+    "inherited": true
+  }
+]

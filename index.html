@@ -3,21 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="DEVTREE turns verified GitHub code into a living skill tree." />
-    <title>DEVTREE — Show me the code.</title>
+    <meta name="description" content="PEGS turns growth records and capability reports into one scored, living skill tree." />
+    <title>PEGS — Personal Engineer Growth System</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111820'/%3E%3Cpath d='M16 18h13c11 0 18 5 18 14S40 46 29 46H16V18Zm11 20c6 0 9-2 9-6s-3-6-9-6v12Z' fill='%2327d8d0'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/runtime.css" />
+    <link rel="stylesheet" href="/src/growth.css" />
+    <link rel="stylesheet" href="/src/growth-insight.css" />
+    <link rel="stylesheet" href="/src/growth-ai.css" />
+    <link rel="stylesheet" href="/src/skill-tree.css" />
+    <link rel="stylesheet" href="/src/skill-map.css" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
     <header class="topbar">
-      <a class="brand" href="#" aria-label="DEVTREE home"><span class="brand-mark">D/</span> DEVTREE</a>
+      <a class="brand" href="#" aria-label="PEGS home"><span class="brand-mark">P/</span> PEGS</a>
       <div class="scan-state"><span class="pulse"></span> <span id="scanState" data-i18n="status.demo">DEMO INDEX</span> <span class="muted" id="scanTime" data-i18n="status.ready">READY</span></div>
-      <div class="top-actions"><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings">AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile">LC</button></div>
+      <div class="top-actions"><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
     </header>
 
     <main>
@@ -27,17 +32,18 @@
           <h1><span data-i18n="hero.line1">Your code becomes</span><br><em data-i18n="hero.line2">your skill tree.</em></h1>
           <p class="lede"><span data-i18n="hero.lede1">No self-reported skills. No vanity metrics.</span><br><span data-i18n="hero.lede2">Every level is verified by the code you ship.</span></p>
           <div class="hero-actions">
-            <button class="primary-btn" id="syncGithub" type="button"><span data-i18n="action.connect">CONNECT GITHUB</span> <span>↗</span></button>
+            <a class="primary-btn" id="heroLog" href="#growth"><span id="heroLogLabel">LOG A RECORD</span> <span>↗</span></a>
+            <button class="primary-btn" id="syncGithub" type="button" hidden><span data-i18n="action.connect">CONNECT GITHUB</span> <span>↗</span></button>
             <button class="text-btn" id="explainBtn"><span data-i18n="action.scoring">HOW SCORING WORKS</span> <span>→</span></button>
           </div>
-          <div class="connection-status" id="connectionStatus" data-state="checking" aria-live="polite">
+          <div class="connection-status" id="connectionStatus" data-state="checking" aria-live="polite" hidden>
             <span class="connection-dot"></span>
             <div><b id="connectionTitle" data-i18n="connection.checking.title">Checking local services…</b><small id="connectionDetail" data-i18n="connection.checking.detail">Reading your GitHub connection and latest scan.</small></div>
             <button id="logoutButton" type="button" data-i18n="action.disconnect" hidden>DISCONNECT</button>
           </div>
         </div>
 
-        <div class="passport-card" aria-label="Developer passport">
+        <div class="passport-card" aria-label="Developer passport" hidden>
           <div class="passport-head">
             <div><span class="tiny" data-i18n="passport.verified">VERIFIED DEVELOPER</span><strong id="passportName">LIAM<br>CHEN</strong></div>
             <div class="passport-seal"><b id="overallLevel">31</b><span>LV</span></div>
@@ -56,39 +62,40 @@
           <div class="fingerprint" aria-hidden="true">⌁⌁⌁<br>⌁◉⌁<br>⌁⌁⌁</div>
           <div class="verified"><span>◆</span> <span data-i18n="passport.seal">VERIFIED BY CODE</span></div>
         </div>
+
+        <aside class="ov-card" id="overviewCard" aria-label="Growth overview"></aside>
       </section>
 
       <section class="workspace" id="tree">
         <div class="section-heading">
-          <div><p class="eyebrow" data-i18n="tree.eyebrow">SKILL GRAPH / LIVE</p><h2 data-i18n="tree.title">What your code proves.</h2></div>
-          <div class="legend"><span><i class="dot verified-dot"></i> <span data-i18n="tree.verified">VERIFIED</span></span><span><i class="dot partial-dot"></i> <span data-i18n="tree.emerging">EMERGING</span></span><span><i class="dot fog-dot"></i> <span data-i18n="tree.unknown">UNDISCOVERED</span></span></div>
+          <div><p class="eyebrow" data-i18n="tree.eyebrow">PERSONAL SKILL TREE / AI SCORED</p><h2 data-i18n="tree.title">What you actually practise.</h2></div>
+          <div class="legend" id="treeLegend"></div>
         </div>
 
         <div class="tree-panel">
           <div class="tree-toolbar">
-            <button class="active" data-filter="all" data-i18n="tree.all">ALL DOMAINS</button><button data-filter="backend" data-i18n="tree.backend">BACKEND</button><button data-filter="ai" data-i18n="tree.ai">AI ENGINEERING</button>
-            <span class="tree-count">14 / 32 NODES DISCOVERED</span>
+            <div class="tree-filters" id="treeFilters"></div>
+            <span class="tree-count" id="treeCount">0 SKILLS</span>
           </div>
-          <div class="skill-map">
-            <svg class="links" viewBox="0 0 1000 570" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M500 90 L500 175 M500 175 L260 260 M500 175 L500 260 M500 175 L740 260 M260 320 L170 410 M260 320 L350 410 M500 320 L500 410 M740 320 L650 410 M740 320 L830 410"/>
-            </svg>
-            <button class="skill-node root" data-skill="python" data-domain="backend" style="--x:50%;--y:11%"><span class="node-ring"><b>92</b><small>LV.9</small></span><strong>PYTHON</strong><small>8 EVIDENCE</small></button>
-            <button class="skill-node" data-skill="fastapi" data-domain="backend" style="--x:26%;--y:45%"><span class="node-ring"><b>84</b><small>LV.8</small></span><strong>FASTAPI</strong><small>6 EVIDENCE</small></button>
-            <button class="skill-node" data-skill="api" data-domain="backend" style="--x:50%;--y:45%"><span class="node-ring"><b>82</b><small>LV.8</small></span><strong>API DESIGN</strong><small>5 EVIDENCE</small></button>
-            <button class="skill-node emerging" data-skill="llm" data-domain="ai" style="--x:74%;--y:45%"><span class="node-ring"><b>68</b><small>LV.6</small></span><strong>LLM</strong><small>4 EVIDENCE</small></button>
-            <button class="skill-node emerging small" data-skill="testing" data-domain="backend" style="--x:17%;--y:77%"><span class="node-ring"><b>28</b><small>LV.2</small></span><strong>TESTING</strong><small>1 EVIDENCE</small></button>
-            <button class="skill-node small" data-skill="database" data-domain="backend" style="--x:35%;--y:77%"><span class="node-ring"><b>76</b><small>LV.7</small></span><strong>DATABASES</strong><small>4 EVIDENCE</small></button>
-            <button class="skill-node emerging small" data-skill="rag" data-domain="ai" style="--x:50%;--y:77%"><span class="node-ring"><b>54</b><small>LV.5</small></span><strong>RAG</strong><small>3 EVIDENCE</small></button>
-            <button class="skill-node emerging small" data-skill="agents" data-domain="ai" style="--x:65%;--y:77%"><span class="node-ring"><b>41</b><small>LV.4</small></span><strong>AGENTS</strong><small>2 EVIDENCE</small></button>
-            <button class="skill-node locked small" data-skill="evaluation" data-domain="ai" style="--x:83%;--y:77%"><span class="node-ring"><b>?</b><small>LOCKED</small></span><strong>EVALUATION</strong><small>NO SIGNAL</small></button>
-            <div class="fog fog-left"><span>???</span></div><div class="fog fog-right"><span>???</span></div>
+          <div class="skill-map" id="skillMap" aria-live="polite">
+            <div class="skill-canvas" id="skillCanvas">
+              <svg class="links" id="skillLinks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </div>
           </div>
-          <p class="map-hint" data-i18n="tree.hint">SELECT A NODE TO INSPECT ITS CODE EVIDENCE</p>
+          <div class="tree-empty" id="treeEmpty" hidden>
+            <b data-i18n="tree.emptyTitle">Your skill tree is waiting for its first record.</b>
+            <p data-i18n="tree.emptyBody">Submit a learning experience or an AI capability report and skills will light up here.</p>
+            <a class="tree-empty-cta" href="#growth" data-i18n="tree.emptyCta">LOG A RECORD →</a>
+          </div>
+          <p class="map-hint" id="treeHint" data-i18n="tree.hint">SELECT A NODE TO SEE ITS SCORE AND SOURCES</p>
         </div>
       </section>
 
-      <section class="quest-section">
+      <section class="skilltree" id="skills" aria-labelledby="skillTreeTitle"></section>
+
+      <section class="growth" id="growth" aria-labelledby="growthTitle"></section>
+
+      <section class="quest-section" hidden aria-hidden="true">
         <div class="quest-label"><span data-i18n="quest.unlocked">NEW QUEST UNLOCKED</span><i></i></div>
         <div class="quest-card">
           <div class="quest-icon">⚔</div>
@@ -112,7 +119,7 @@
         </div>
       </section>
 
-      <section class="boss-section">
+      <section class="boss-section" hidden aria-hidden="true">
         <div class="boss-copy">
           <p class="eyebrow" data-i18n="boss.eyebrow">CAREER BOSS / TARGET ROLE</p>
           <h2><strong id="bossRole" data-i18n="boss.title">AI Engineer</strong> <span>LV.50</span></h2>
@@ -135,20 +142,21 @@
       </section>
     </main>
 
-    <footer><a class="brand" href="#"><span class="brand-mark">D/</span> DEVTREE</a><p data-i18n="footer.slogan">SKILLS ARE CLAIMS. CODE IS EVIDENCE.</p><span>© 2026 / BUILD 0.2</span></footer>
+    <footer><a class="brand" href="#"><span class="brand-mark">P/</span> PEGS</a><p data-i18n="footer.slogan">RECORDS IN. SKILLS OUT.</p><span>© 2026 / BUILD 0.4</span></footer>
 
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
     <aside class="evidence-drawer" id="evidenceDrawer" aria-hidden="true">
       <button class="drawer-close" id="drawerClose" aria-label="Close evidence">×</button>
       <p class="eyebrow" data-i18n="drawer.eyebrow">VERIFIED SKILL / CODE EVIDENCE</p>
-      <div class="drawer-title"><div><h2 id="skillTitle">FASTAPI</h2><span data-i18n="drawer.updated">LATEST VERIFIED SCAN</span></div><div class="level"><b id="skillLevel">8</b><span data-i18n="drawer.level">LEVEL</span></div></div>
-      <div class="confidence"><span data-i18n="drawer.confidence">AI CONFIDENCE</span><b id="skillConfidence">94%</b><i><u id="confidenceBar" style="width:94%"></u></i></div>
-      <h3 id="whyHeading">Why am I Level 8?</h3>
+      <div class="drawer-title"><div><h2 id="skillTitle">FASTAPI</h2><span id="skillMeta">RUBRIC V1</span></div><div class="level"><b id="skillLevel">60</b><span data-i18n="drawer.level">SCORE</span></div></div>
+      <div class="confidence"><span data-i18n="drawer.confidence">RUBRIC LEVEL</span><b id="skillConfidence">Mastered</b><i><u id="confidenceBar" style="width:63%"></u></i></div>
+      <h3 id="whyHeading">Why 60?</h3>
       <p id="skillReason">Your repositories show repeated production use of async APIs, dependency injection, middleware, authentication and streaming responses.</p>
       <div class="capabilities" id="capabilities"></div>
       <div class="evidence-head"><h3 data-i18n="drawer.evidence">Code evidence</h3><span id="evidenceCount">06 SIGNALS</span></div>
       <div id="evidenceList"></div>
-      <div class="next-level"><span data-i18n="drawer.next">NEXT LEVEL</span><p id="nextLevel">Add integration tests and production observability to reach Level 9.</p></div>
+      <div class="drawer-history" id="skillHistory"></div>
+      <div class="next-level"><span data-i18n="drawer.next">NEXT STEP</span><p id="nextLevel">Add integration tests and production observability to reach Level 9.</p></div>
     </aside>
     <div class="drawer-backdrop ai-backdrop" id="aiBackdrop"></div>
     <aside class="ai-settings" id="aiSettings" aria-hidden="true">
@@ -166,8 +174,8 @@
         <output id="aiResult" aria-live="polite"></output>
       </form>
     </aside>
-    <div class="modal" id="scoreModal" aria-hidden="true"><div><button id="modalClose">×</button><p class="eyebrow" data-i18n="modal.eyebrow">SCORING PROTOCOL</p><h2 data-i18n="modal.title">Levels are earned, never selected.</h2><p data-i18n="modal.description">DEVTREE reads implementation patterns across your repositories, weighs complexity and repetition, then links every conclusion to inspectable code.</p><ol><li><b>01</b> <span data-i18n="modal.step1">Code is indexed without storing secrets.</span></li><li><b>02</b> <span data-i18n="modal.step2">Capabilities are extracted with file-level citations.</span></li><li><b>03</b> <span data-i18n="modal.step3">Evidence is scored for depth, repetition and recency.</span></li></ol></div></div>
-    <div class="scan-overlay" id="scanOverlay" aria-hidden="true">
+    <div class="modal" id="scoreModal" aria-hidden="true"><div><button id="modalClose">×</button><p class="eyebrow" data-i18n="modal.eyebrow">SCORING RUBRIC / V1</p><h2 data-i18n="modal.title">One rubric. Five levels.</h2><p data-i18n="modal.description">Every skill comes from a growth record or a capability report. One fixed rubric scores them, so different models cannot change what a score means.</p><ol><li><b>40</b> <span data-i18n="modal.step1">Learning — still studying, planned, or not yet independent.</span></li><li><b>60</b> <span data-i18n="modal.step2">Mastered — stated as possessed. This is the default.</span></li><li><b>75</b> <span data-i18n="modal.step3">Independent — completed real tasks alone.</span></li><li><b>85</b> <span data-i18n="modal.step4">In production — used in a real project or delivery.</span></li><li><b>95</b> <span data-i18n="modal.step5">Deep mastery — complex problems, optimisation, or teaching others.</span></li></ol></div></div>
+    <div class="scan-overlay" id="scanOverlay" aria-hidden="true" hidden>
       <div class="scan-terminal"><p class="eyebrow" data-i18n="scan.eyebrow">REPOSITORY SCAN / LIVE</p><div class="scan-orbit"><span></span><b id="scanPercent">0%</b></div><h2 id="scanTitle" data-i18n="scan.preparing">Preparing your scan…</h2><p id="scanDetail" data-i18n="scan.preparing.detail">The worker will report each verified stage.</p><div class="scan-progress"><i id="scanProgress"></i></div><code id="scanLog">QUEUED</code><ol class="scan-steps" id="scanSteps"><li data-stage="repositories" data-i18n="scan.repositories">Repositories</li><li data-stage="evidence" data-i18n="scan.evidence">Code evidence</li><li data-stage="ai_review" data-i18n="scan.ai">Local AI review</li><li data-stage="scoring" data-i18n="scan.graph">Skill graph</li></ol><div class="scan-actions"><button id="scanRetry" type="button" data-i18n="scan.retry" hidden>RETRY SCAN</button><button id="scanClose" type="button" data-i18n="scan.close" hidden>CLOSE</button></div></div>
     </div>
     <div class="toast" id="toast"><span>◆</span><b></b></div>

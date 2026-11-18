@@ -6,9 +6,80 @@ import { enqueueScan, queueHealth } from './queue.js';
 import { recommendQuest } from './quests.js';
 import { generateCareerTarget } from './career.js';
 import { buildPublicPassport } from './passport.js';
-import type { AiProvider, AnalysisResult } from '../shared/types.js';
+import { analyzeGrowthInsight, analyzeGrowthRecord, GrowthAiError, resolveGrowthAiConfig, type GrowthAiRuntimeSettings } from './growth-ai.js';
+import { GROWTH_SKILL_KEYS } from '../shared/growth-analysis.js';
+import { extractSkills, SKILL_EXTRACTION_MAX_TEXT, type KnownSkillHint } from './skill-extraction.js';
+import {
+  GROWTH_GOAL_MAX_LENGTH,
+  GROWTH_INSIGHT_MAX_CHARS,
+  GROWTH_INSIGHT_MAX_RECORDS,
+  normalizeGoalText,
+  type ConfirmedSkill,
+  type InsightSourceRecord
+} from '../shared/growth-insight.js';
+import type { AiProvider, AnalysisResult, SkillKey } from '../shared/types.js';
 
 const COOKIE = 'devtree_session';
+const GROWTH_CONTENT_LIMIT = 3000;
+const GROWTH_CATEGORIES = new Set(['learning', 'work', 'project', 'other']);
+const growthRateWindow = new Map<string, number[]>();
+
+function clientKey(req: IncomingMessage): string {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0]?.trim();
+  return forwarded || req.socket.remoteAddress || 'local';
+}
+
+/** Small in-process guard so a stray double click cannot fan out into repeated paid calls. */
+function growthRateLimited(req: IncomingMessage, limit = 8, windowMs = 60_000, bucket = 'analyze'): boolean {
+  const key = `${bucket}:${clientKey(req)}`;
+  const now = Date.now();
+  if (growthRateWindow.size > 5000) growthRateWindow.clear();
+  const recent = (growthRateWindow.get(key) || []).filter(stamp => now - stamp < windowMs);
+  if (recent.length >= limit) {
+    growthRateWindow.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  growthRateWindow.set(key, recent);
+  return false;
+}
+
+/** Normalises optional tree hints so the model can reuse existing skill names. */
+function knownSkillHints(value: unknown): KnownSkillHint[] {
+  if (!Array.isArray(value)) return [];
+  const hints: KnownSkillHint[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Record<string, unknown>;
+    if (typeof raw.name !== 'string') continue;
+    const name = raw.name.trim().slice(0, 60);
+    if (!name) continue;
+    const aliases = Array.isArray(raw.aliases)
+      ? raw.aliases.filter((alias): alias is string => typeof alias === 'string').map(alias => alias.trim().slice(0, 40)).filter(Boolean).slice(0, 6)
+      : [];
+    const score = Number(raw.score);
+    hints.push({
+      name,
+      aliases,
+      domain: typeof raw.domain === 'string' ? raw.domain.trim().slice(0, 40) : '',
+      score: Number.isFinite(score) ? score : null
+    });
+    if (hints.length >= 120) break;
+  }
+  return hints;
+}
+
+/** Saved account settings win; a missing session or database falls back to environment config. */
+async function growthAiSettings(req: IncomingMessage): Promise<GrowthAiRuntimeSettings | null> {
+  try {
+    const current = await session(req);
+    if (!current) return null;
+    const saved = await getAiRuntimeSettings(current.githubId);
+    return { provider: saved.provider, baseUrl: saved.baseUrl, model: saved.model, apiKey: saved.apiKey };
+  } catch {
+    return null;
+  }
+}
 
 function cookies(req: IncomingMessage): Record<string,string> { return Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map(part => part.trim().split('=').map(decodeURIComponent) as [string,string])); }
 function json(res: ServerResponse, status: number, data: unknown) { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(data)); }
@@ -81,7 +152,154 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
   if(url.pathname==='/api/quests/current'&&req.method==='GET'){const current=await session(req);if(!current)return json(res,401,{error:'Authentication required.'});return json(res,200,await getCurrentQuest(current.githubId))}
   if(url.pathname==='/api/quests/recommended'&&req.method==='GET'){const current=await session(req);if(!current)return json(res,401,{error:'Authentication required.'});const scan=await getLatestScan(current.githubId);if(!scan?.result)return json(res,409,{error:'Complete a code scan before generating a quest.'});return json(res,200,recommendQuest(scan.result as AnalysisResult))}
   if(url.pathname==='/api/quests/accept'&&req.method==='POST'){const current=await session(req);if(!current)return json(res,401,{error:'Authentication required.'});const existing=await getCurrentQuest(current.githubId);if(existing?.status==='accepted')return json(res,200,existing);const scan=await getLatestScan(current.githubId);if(!scan?.result)return json(res,409,{error:'Complete a code scan before accepting a quest.'});const quest=recommendQuest(scan.result as AnalysisResult);if(!quest.baselineSha)return json(res,409,{error:'Run a fresh Evidence V2 scan before accepting this quest.'});return json(res,201,await saveQuest(current.githubId,quest))}
-  const scanMatch = url.pathname.match(/^\/api\/scans\/([0-9a-f-]+)$/);
-  if (scanMatch && req.method === 'GET') { const current=await session(req); if(!current)return json(res,401,{error:'Authentication required.'}); const scan=await getScan(scanMatch[1],current.githubId); return scan?json(res,200,scan):json(res,404,{error:'Scan not found.'}); }
+  if (url.pathname === '/api/growth/ai-status' && req.method === 'GET') {
+    const { config, reason } = resolveGrowthAiConfig(await growthAiSettings(req));
+    return json(res, 200, {
+      configured: Boolean(config),
+      provider: config?.provider,
+      model: config?.model,
+      source: config?.source,
+      reason: config ? undefined : reason || 'AI is not configured.'
+    });
+  }
+  if (url.pathname === '/api/growth/analyze' && req.method === 'POST') {
+    let payload: { content?: unknown; category?: unknown };
+    try {
+      payload = await jsonBody<{ content?: unknown; category?: unknown }>(req);
+    } catch {
+      return json(res, 400, { error: 'The request body must be valid JSON.', code: 'invalid_input' });
+    }
+    if (typeof payload.content !== 'string') return json(res, 400, { error: 'A growth record is required.', code: 'invalid_input' });
+    const content = payload.content.trim();
+    if (content.length === 0 || content.length > GROWTH_CONTENT_LIMIT) {
+      return json(res, 400, { error: `The growth record must contain 1–${GROWTH_CONTENT_LIMIT} characters.`, code: 'invalid_input' });
+    }
+    if (growthRateLimited(req)) return json(res, 429, { error: 'Too many analyses. Wait a minute before trying again.', code: 'rate_limited' });
+    const category = typeof payload.category === 'string' && GROWTH_CATEGORIES.has(payload.category) ? payload.category : 'other';
+    const { config, reason } = resolveGrowthAiConfig(await growthAiSettings(req));
+    if (!config) return json(res, 503, { error: reason || 'AI is not configured.', code: 'ai_not_configured' });
+    try {
+      const { analysis, latencyMs } = await analyzeGrowthRecord({ content, category }, config);
+      return json(res, 200, { analysis, latencyMs });
+    } catch (error) {
+      if (error instanceof GrowthAiError) return json(res, error.status, { error: error.message, code: error.code });
+      return json(res, 502, { error: error instanceof Error ? error.message : 'Growth analysis failed.', code: 'ai_request_failed' });
+    }
+  }
+  if (url.pathname === '/api/growth/insight' && req.method === 'POST') {
+    let payload: { records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown };
+    try {
+      payload = await jsonBody<{ records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown }>(req);
+    } catch {
+      return json(res, 400, { error: 'The request body must be valid JSON.', code: 'invalid_input' });
+    }
+    if (!Array.isArray(payload.records) || payload.records.length === 0) {
+      return json(res, 400, { error: 'At least one growth record is required for an insight.', code: 'invalid_input' });
+    }
+    if (payload.records.length > GROWTH_INSIGHT_MAX_RECORDS) {
+      return json(res, 400, { error: `An insight can use at most ${GROWTH_INSIGHT_MAX_RECORDS} records.`, code: 'invalid_input' });
+    }
+
+    const records: InsightSourceRecord[] = [];
+    const seen = new Set<string>();
+    let totalChars = 0;
+    for (const item of payload.records) {
+      if (typeof item !== 'object' || item === null) {
+        return json(res, 400, { error: 'Every record must be an object with id, content and createdAt.', code: 'invalid_input' });
+      }
+      const raw = item as Record<string, unknown>;
+      const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+      if (!id || id.length > 128 || seen.has(id)) {
+        return json(res, 400, { error: 'Record ids must be unique strings of at most 128 characters.', code: 'invalid_input' });
+      }
+      const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+      if (content.length === 0 || content.length > GROWTH_CONTENT_LIMIT) {
+        return json(res, 400, { error: `Each record must contain 1–${GROWTH_CONTENT_LIMIT} characters.`, code: 'invalid_input' });
+      }
+      const stamp = typeof raw.createdAt === 'string' ? Date.parse(raw.createdAt) : Number.NaN;
+      if (!Number.isFinite(stamp)) {
+        return json(res, 400, { error: 'Each record needs a valid ISO createdAt timestamp.', code: 'invalid_input' });
+      }
+      seen.add(id);
+      records.push({
+        id,
+        content,
+        createdAt: new Date(stamp).toISOString(),
+        category: typeof raw.category === 'string' && GROWTH_CATEGORIES.has(raw.category) ? raw.category : 'other'
+      });
+      totalChars += content.length;
+    }
+    if (totalChars > GROWTH_INSIGHT_MAX_CHARS) {
+      return json(res, 400, { error: `The selected records exceed the ${GROWTH_INSIGHT_MAX_CHARS} character insight limit.`, code: 'invalid_input' });
+    }
+    if (typeof payload.goal === 'string' && payload.goal.trim().length > GROWTH_GOAL_MAX_LENGTH) {
+      return json(res, 400, { error: `The growth goal must stay under ${GROWTH_GOAL_MAX_LENGTH} characters.`, code: 'invalid_input' });
+    }
+    const goal = normalizeGoalText(payload.goal);
+
+    const confirmedSkills: ConfirmedSkill[] = [];
+    if (Array.isArray(payload.confirmedSkills)) {
+      for (const item of payload.confirmedSkills.slice(0, 20)) {
+        if (typeof item !== 'object' || item === null) continue;
+        const raw = item as Record<string, unknown>;
+        const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : '';
+        if (!name) continue;
+        const key = typeof raw.skillKey === 'string' ? raw.skillKey.trim() : '';
+        confirmedSkills.push({
+          name,
+          skillKey: (GROWTH_SKILL_KEYS as readonly string[]).includes(key) ? (key as SkillKey) : null,
+          recordId: typeof raw.recordId === 'string' ? raw.recordId.trim().slice(0, 128) : ''
+        });
+      }
+    }
+
+    if (growthRateLimited(req, 4, 60_000, 'insight')) {
+      return json(res, 429, { error: 'Too many insight runs. Wait a minute before trying again.', code: 'rate_limited' });
+    }
+    const { config, reason } = resolveGrowthAiConfig(await growthAiSettings(req));
+    if (!config) return json(res, 503, { error: reason || 'AI is not configured.', code: 'ai_not_configured' });
+    try {
+      const { insight, latencyMs } = await analyzeGrowthInsight(
+        {
+          records,
+          goal,
+          confirmedSkills,
+          previousSummary: typeof payload.previousSummary === 'string' ? payload.previousSummary.slice(0, 600) : ''
+        },
+        config
+      );
+      return json(res, 200, { insight, latencyMs });
+    } catch (error) {
+      if (error instanceof GrowthAiError) return json(res, error.status, { error: error.message, code: error.code });
+      return json(res, 502, { error: error instanceof Error ? error.message : 'Growth insight failed.', code: 'ai_request_failed' });
+    }
+  }
+  if (url.pathname === '/api/skills/extract' && req.method === 'POST') {
+    let payload: { text?: unknown; sourceType?: unknown; knownSkills?: unknown };
+    try {
+      payload = await jsonBody<{ text?: unknown; sourceType?: unknown; knownSkills?: unknown }>(req);
+    } catch {
+      return json(res, 400, { error: 'The request body must be valid JSON.', code: 'invalid_input' });
+    }
+    if (typeof payload.text !== 'string') return json(res, 400, { error: 'A report is required.', code: 'invalid_input' });
+    const text = payload.text.trim();
+    if (text.length === 0 || text.length > SKILL_EXTRACTION_MAX_TEXT) {
+      return json(res, 400, { error: `The report must contain 1–${SKILL_EXTRACTION_MAX_TEXT} characters.`, code: 'invalid_input' });
+    }
+    if (growthRateLimited(req, 10, 60_000, 'skills')) {
+      return json(res, 429, { error: 'Too many skill extractions. Wait a minute before trying again.', code: 'rate_limited' });
+    }
+    const sourceType = typeof payload.sourceType === 'string' && payload.sourceType.trim() ? payload.sourceType.trim().slice(0, 40) : 'text-report';
+    const { config, reason } = resolveGrowthAiConfig(await growthAiSettings(req));
+    if (!config) return json(res, 503, { error: reason || 'AI is not configured.', code: 'ai_not_configured' });
+    try {
+      const result = await extractSkills({ text, sourceType, knownSkills: knownSkillHints(payload.knownSkills) }, config);
+      return json(res, 200, result);
+    } catch (error) {
+      if (error instanceof GrowthAiError) return json(res, error.status, { error: error.message, code: error.code });
+      return json(res, 502, { error: error instanceof Error ? error.message : 'Skill extraction failed.', code: 'ai_request_failed' });
+    }
+  }
+  const scanMatch = url.pathname.match(/^\/api\/scans\/([0-9a-f-]+)$/);  if (scanMatch && req.method === 'GET') { const current=await session(req); if(!current)return json(res,401,{error:'Authentication required.'}); const scan=await getScan(scanMatch[1],current.githubId); return scan?json(res,200,scan):json(res,404,{error:'Scan not found.'}); }
   return json(res, 404, { error: 'Not found' });
 }

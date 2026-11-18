@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PEGS 页面字号审计</title><style>
+:root{--ink:#11161d;--muted:#6b7680;--line:#e3e7ea;--blue:#2563eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Times New Roman",SimSun,"宋体",serif;line-height:1.65}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.01em;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}
+.card h2{font-size:15px;font-weight:700;margin:0 0 14px;letter-spacing:.02em}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.kpi b{display:block;font-size:26px;font-weight:700;color:var(--blue);line-height:1.2;font-family:"Times New Roman",serif}
+.kpi span{font-size:12px;color:var(--muted)}
+.bar-row{display:grid;grid-template-columns:56px 1fr 34px;align-items:center;gap:12px;margin-bottom:5px}
+.bar-label,.bar-val{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar-val{text-align:right}
+.bar{height:9px;background:#eef1f4;border-radius:5px;overflow:hidden;display:block}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#5b8dfa);border-radius:5px}
+details.mod{border-top:1px solid var(--line);padding:12px 0}
+details.mod:first-of-type{border-top:0}
+details.mod>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0}
+details.mod>summary::-webkit-details-marker{display:none}
+details.mod>summary::before{content:"▸";color:var(--blue);font-size:11px;margin-right:6px}
+details.mod[open]>summary::before{content:"▾"}
+.mod-name{font-size:13px;font-weight:700}
+.mod-meta{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px}
+th{font-size:11px;color:var(--muted);text-align:left;font-weight:400;border-bottom:1px solid var(--line);padding:6px 8px;letter-spacing:.04em}
+td{font-size:12px;padding:5px 8px;border-bottom:1px solid #f1f3f5;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.t{line-height:1.5}
+td.dim{color:var(--muted)}
+td.src{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#3a4750;white-space:nowrap}
+.inh{color:#a3adb5}
+tr:hover td{background:#fafbfc}
+.find{font-size:13px;margin:0;padding-left:0;list-style:none}
+.find li{padding:9px 0 9px 26px;border-bottom:1px dashed var(--line);position:relative}
+.find li:last-child{border-bottom:0}
+.find li::before{content:"!";position:absolute;left:0;top:8px;width:16px;height:16px;border-radius:50%;background:#fdeaea;color:#c0392b;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:"Times New Roman",serif}
+.find b{color:#c0392b}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+</style></head>
+<body><div class="wrap">
+  <h1>PEGS 页面字号审计</h1>
+  <p class="sub">audit of index.html · 4 个样式表合并级联 · 桌面基准 1440px 视口 · 共 175 处可见文本</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>175</b><span>处可见文本节点</span></div>
+    <div class="kpi"><b>21</b><span>种不同字号</span></div>
+    <div class="kpi"><b>73</b><span>处 ≤ 9px（42%）</span></div>
+    <div class="kpi"><b>115</b><span>处 ≤ 10px（66%）</span></div>
+  </div>
+
+  <div class="card">
+    <h2>字号分布</h2>
+    <div class="bar-row"><span class="bar-label">7px</span><span class="bar"><i style="width:3.9%"></i></span><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">8px</span><span class="bar"><i style="width:100.0%"></i></span><span class="bar-val">51</span></div><div class="bar-row"><span class="bar-label">9px</span><span class="bar"><i style="width:39.2%"></i></span><span class="bar-val">20</span></div><div class="bar-row"><span class="bar-label">10px</span><span class="bar"><i style="width:82.4%"></i></span><span class="bar-val">42</span></div><div class="bar-row"><span class="bar-label">11px</span><span class="bar"><i style="width:17.6%"></i></span><span class="bar-val">9</span></div><div class="bar-row"><span class="bar-label">12px</span><span class="bar"><i style="width:11.8%"></i></span><span class="bar-val">6</span></div><div class="bar-row"><span class="bar-label">13px</span><span class="bar"><i style="width:5.9%"></i></span><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">14px</span><span class="bar"><i style="width:7.8%"></i></span><span class="bar-val">4</span></div><div class="bar-row"><span class="bar-label">16px</span><span class="bar"><i style="width:11.8%"></i></span><span class="bar-val">6</span></div><div class="bar-row"><span class="bar-label">19px</span><span class="bar"><i style="width:9.8%"></i></span><span class="bar-val">5</span></div><div class="bar-row"><span class="bar-label">20px</span><span class="bar"><i style="width:7.8%"></i></span><span class="bar-val">4</span></div><div class="bar-row"><span class="bar-label">25px</span><span class="bar"><i style="width:7.8%"></i></span><span class="bar-val">4</span></div><div class="bar-row"><span class="bar-label">26px</span><span class="bar"><i style="width:5.9%"></i></span><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">30px</span><span class="bar"><i style="width:5.9%"></i></span><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">38px</span><span class="bar"><i style="width:5.9%"></i></span><span class="bar-val">3</span></div><div class="bar-row"><span class="bar-label">40px</span><span class="bar"><i style="width:3.9%"></i></span><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">42px</span><span class="bar"><i style="width:3.9%"></i></span><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">44px</span><span class="bar"><i style="width:2.0%"></i></span><span class="bar-val">1</span></div><div class="bar-row"><span class="bar-label">48px</span><span class="bar"><i style="width:2.0%"></i></span><span class="bar-val">1</span></div><div class="bar-row"><span class="bar-label">56px</span><span class="bar"><i style="width:3.9%"></i></span><span class="bar-val">2</span></div><div class="bar-row"><span class="bar-label">89.3px</span><span class="bar"><i style="width:3.9%"></i></span><span class="bar-val">2</span></div>
+    <p class="note">字号跨度 7px → 89.3px，呈双峰：8–10px 的 MONO 标签体系（占 66%）与 38–89px 的 Syne 展示标题。</p>
+  </div>
+
+  <div class="card">
+    <h2>全量映射（静态 DOM，按模块折叠）</h2>
+    <details class="mod" open>
+    <summary><span class="mod-name">顶栏 Topbar</span><span class="mod-meta">9 处 · 字号 8 / 10 / 11 / 16 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">PEGS</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">P/</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">DEMO INDEX</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">READY</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">GROWTH LOG</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">↘</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">中</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.language-toggle</td>
+    </tr><tr>
+      <td class="t">AI</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.settings-toggle</td>
+    </tr><tr>
+      <td class="t">LC</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.avatar</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">Hero 主视觉</span><span class="mod-meta">12 处 · 字号 8 / 9 / 10 / 11 / 16 / 89.3 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">DEVELOPER PASSPORT / VERIFIED BY CODE</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">Your code becomes</td>
+      <td class="n"><b>89.3</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">your skill tree.</td>
+      <td class="n"><b>89.3</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">No self-reported skills. No vanity metrics.</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Every level is verified by the code you ship.</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">CONNECT GITHUB</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">↗</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">HOW SCORING WORKS</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">→</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Checking local services…</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.connection-status b</td>
+    </tr><tr>
+      <td class="t">Reading your GitHub connection and latest scan.</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.connection-status small</td>
+    </tr><tr>
+      <td class="t">DISCONNECT</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.connection-status button</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">开发者护照卡</span><span class="mod-meta">16 处 · 字号 7 / 8 / 9 / 10 / 11 / 26 / 38 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">VERIFIED DEVELOPER</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.tiny</td>
+    </tr><tr>
+      <td class="t">LIAM CHEN</td>
+      <td class="n"><b>38</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.passport-head strong</td>
+    </tr><tr>
+      <td class="t">31</td>
+      <td class="n"><b>26</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">LV</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-seal span</td>
+    </tr><tr>
+      <td class="t">AI BACKEND ENGINEER</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.role</td>
+    </tr><tr>
+      <td class="t">0 XP</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">1,000</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">TOP SKILL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-stats span</td>
+    </tr><tr>
+      <td class="t">PYTHON 92</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-stats b</td>
+    </tr><tr>
+      <td class="t">REPOSITORIES</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-stats span</td>
+    </tr><tr>
+      <td class="t">12 VERIFIED</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-stats b</td>
+    </tr><tr>
+      <td class="t">PUBLISH PASSPORT</td>
+      <td class="n"><b>7</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-actions button</td>
+    </tr><tr>
+      <td class="t">COPY LINK</td>
+      <td class="n"><b>7</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.passport-actions button</td>
+    </tr><tr>
+      <td class="t">⌁⌁⌁ ⌁◉⌁ ⌁⌁⌁</td>
+      <td class="n"><b>38</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.fingerprint</td>
+    </tr><tr>
+      <td class="t">◆</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">VERIFIED BY CODE</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">其他</span><span class="mod-meta">20 处 · 字号 8 / 9 / 10 / 12 / 13 / 20 / 30 / 44 / 48 / 56 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">SKILL GRAPH / LIVE</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">What your code proves.</td>
+      <td class="n"><b>56</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.section-heading h2</td>
+    </tr><tr>
+      <td class="t">VERIFIED</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">EMERGING</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">UNDISCOVERED</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">×</td>
+      <td class="n"><b>30</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.drawer-close</td>
+    </tr><tr>
+      <td class="t">VERIFIED SKILL / CODE EVIDENCE</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">FASTAPI</td>
+      <td class="n"><b>44</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.drawer-title h2</td>
+    </tr><tr>
+      <td class="t">LATEST VERIFIED SCAN</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.drawer-title span</td>
+    </tr><tr>
+      <td class="t">8</td>
+      <td class="n"><b>48</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.level b</td>
+    </tr><tr>
+      <td class="t">LEVEL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.level span</td>
+    </tr><tr>
+      <td class="t">AI CONFIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">94%</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Why am I Level 8?</td>
+      <td class="n"><b>20</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.evidence-drawer h3</td>
+    </tr><tr>
+      <td class="t">Your repositories show repeated production use of async APIs, dependency…</td>
+      <td class="n"><b>13</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.evidence-drawer&gt;p:not(.eyebrow)</td>
+    </tr><tr>
+      <td class="t">Code evidence</td>
+      <td class="n"><b>20</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.evidence-drawer h3</td>
+    </tr><tr>
+      <td class="t">06 SIGNALS</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.evidence-head span</td>
+    </tr><tr>
+      <td class="t">NEXT LEVEL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.next-level span</td>
+    </tr><tr>
+      <td class="t">Add integration tests and production observability to reach Level 9.</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.next-level p</td>
+    </tr><tr>
+      <td class="t">◆</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">技能树图谱</span><span class="mod-meta">43 处 · 字号 8 / 9 / 10 / 19 / 20 / 25 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">ALL DOMAINS</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.tree-toolbar button</td>
+    </tr><tr>
+      <td class="t">BACKEND</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.tree-toolbar button</td>
+    </tr><tr>
+      <td class="t">AI ENGINEERING</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.tree-toolbar button</td>
+    </tr><tr>
+      <td class="t">14 / 32 NODES DISCOVERED</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.tree-count</td>
+    </tr><tr>
+      <td class="t">92</td>
+      <td class="n"><b>25</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.9</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">PYTHON</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">8 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">84</td>
+      <td class="n"><b>25</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.8</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">FASTAPI</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">6 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">82</td>
+      <td class="n"><b>25</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.8</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">API DESIGN</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">5 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">68</td>
+      <td class="n"><b>25</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.6</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">LLM</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">4 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">28</td>
+      <td class="n"><b>19</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node.small .node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.2</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">TESTING</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">1 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">76</td>
+      <td class="n"><b>19</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node.small .node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.7</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">DATABASES</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">4 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">54</td>
+      <td class="n"><b>19</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node.small .node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.5</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">RAG</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">3 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">41</td>
+      <td class="n"><b>19</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node.small .node-ring b</td>
+    </tr><tr>
+      <td class="t">LV.4</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">AGENTS</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">2 EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">?</td>
+      <td class="n"><b>19</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node.small .node-ring b</td>
+    </tr><tr>
+      <td class="t">LOCKED</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.node-ring small</td>
+    </tr><tr>
+      <td class="t">EVALUATION</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;strong</td>
+    </tr><tr>
+      <td class="t">NO SIGNAL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.skill-node&gt;small</td>
+    </tr><tr>
+      <td class="t">???</td>
+      <td class="n"><b>20</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">???</td>
+      <td class="n"><b>20</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">SELECT A NODE TO INSPECT ITS CODE EVIDENCE</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.map-hint</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">任务卡 Quest</span><span class="mod-meta">21 处 · 字号 8 / 9 / 10 / 11 / 12 / 16 / 26 / 38 / 40 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">NEW QUEST UNLOCKED</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">⚔</td>
+      <td class="n"><b>26</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.quest-icon</td>
+    </tr><tr>
+      <td class="t">GROWTH OPPORTUNITY / TESTING</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">The Testing Dungeon</td>
+      <td class="n"><b>40</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.quest-main h2</td>
+    </tr><tr>
+      <td class="t">Your FastAPI foundations are strong. Your test coverage isn't. Add a rel…</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Configure pytest</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">+60 XP</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Add API integration tests</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">+100 XP</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Mock LLM responses</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">+80 XP</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Reach 80% module coverage</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">+80 XP</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">ESTIMATED REWARD</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.reward&gt;span</td>
+    </tr><tr>
+      <td class="t">+320</td>
+      <td class="n"><b>38</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.reward&gt;strong</td>
+    </tr><tr>
+      <td class="t">XP</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.reward&gt;strong small</td>
+    </tr><tr>
+      <td class="t">TESTING</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.reward&gt;div</td>
+    </tr><tr>
+      <td class="t">LV.2 → LV.4</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">ACCEPT QUEST</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">→</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Final reward depends on code verification.</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.reward&gt;small</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">职业 Boss</span><span class="mod-meta">15 处 · 字号 8 / 10 / 11 / 13 / 16 / 56 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">CAREER BOSS / TARGET ROLE</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">AI Engineer</td>
+      <td class="n"><b>56</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">LV.50</td>
+      <td class="n"><b>13</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.boss-copy h2 span</td>
+    </tr><tr>
+      <td class="t">You're 63% ready. Close the evidence gaps that matter most.</td>
+      <td class="n"><b>16</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">GENERATE QUEST LINE</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">→</td>
+      <td class="n"><b>11</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">SKILL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">YOU</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">TARGET</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Python</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr><tr>
+      <td class="t">LLM</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr><tr>
+      <td class="t">RAG</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr><tr>
+      <td class="t">Agents</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr><tr>
+      <td class="t">Evaluation</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr><tr>
+      <td class="t">MLOps</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.bar-row b</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">页脚 Footer</span><span class="mod-meta">4 处 · 字号 8 / 14 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">DEVTREE</td>
+      <td class="n"><b>14</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">footer .brand</td>
+    </tr><tr>
+      <td class="t">D/</td>
+      <td class="n"><b>14</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">SKILLS ARE CLAIMS. CODE IS EVIDENCE.</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">© 2026 / BUILD 0.2</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">AI 设置面板</span><span class="mod-meta">14 处 · 字号 8 / 10 / 12 / 30 / 42 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">×</td>
+      <td class="n"><b>30</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.drawer-close</td>
+    </tr><tr>
+      <td class="t">AI REVIEW / ACCOUNT SETTINGS</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">Choose where code review runs.</td>
+      <td class="n"><b>42</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.ai-settings h2</td>
+    </tr><tr>
+      <td class="t">Local Ollama keeps code on this machine. Cloud-compatible providers send…</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.ai-settings&gt;p:not(.eyebrow)</td>
+    </tr><tr>
+      <td class="t">PROVIDER</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-settings label&gt;span</td>
+    </tr><tr>
+      <td class="t">Ollama · Local</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">OpenAI-compatible API</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">BASE URL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-settings label&gt;span</td>
+    </tr><tr>
+      <td class="t">MODEL</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-settings label&gt;span</td>
+    </tr><tr>
+      <td class="t">API KEY</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-settings label&gt;span</td>
+    </tr><tr>
+      <td class="t">◆</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">Keys are encrypted on the server and never returned to the browser.</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">TEST CONNECTION</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-actions button</td>
+    </tr><tr>
+      <td class="t">SAVE SETTINGS</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.ai-actions button</td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">计分弹窗 Modal</span><span class="mod-meta">10 处 · 字号 10 / 12 / 14 / 30 / 40 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">×</td>
+      <td class="n"><b>30</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.modal button</td>
+    </tr><tr>
+      <td class="t">SCORING PROTOCOL</td>
+      <td class="n"><b>14</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.modal p</td>
+    </tr><tr>
+      <td class="t">Levels are earned, never selected.</td>
+      <td class="n"><b>40</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.modal h2</td>
+    </tr><tr>
+      <td class="t">DEVTREE reads implementation patterns across your repositories, weighs c…</td>
+      <td class="n"><b>14</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.modal p</td>
+    </tr><tr>
+      <td class="t">01</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.modal li b</td>
+    </tr><tr>
+      <td class="t">Code is indexed without storing secrets.</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">02</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.modal li b</td>
+    </tr><tr>
+      <td class="t">Capabilities are extracted with file-level citations.</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr><tr>
+      <td class="t">03</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.modal li b</td>
+    </tr><tr>
+      <td class="t">Evidence is scored for depth, repetition and recency.</td>
+      <td class="n"><b>12</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src"><span class="inh">继承父级</span></td>
+    </tr></tbody>
+    </table>
+  </details><details class="mod" open>
+    <summary><span class="mod-name">扫描覆盖层 Scan</span><span class="mod-meta">11 处 · 字号 8 / 9 / 10 / 13 / 26 / 42 px</span></summary>
+    <table>
+      <thead><tr><th>页面文字</th><th class="n">字号 px</th><th class="n">字重</th><th>字体</th><th>来源规则</th></tr></thead>
+      <tbody><tr>
+      <td class="t">REPOSITORY SCAN / LIVE</td>
+      <td class="n"><b>10</b></td>
+      <td class="n dim">500</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.eyebrow</td>
+    </tr><tr>
+      <td class="t">0%</td>
+      <td class="n"><b>26</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.scan-orbit b</td>
+    </tr><tr>
+      <td class="t">Preparing your scan…</td>
+      <td class="n"><b>42</b></td>
+      <td class="n dim">600</td>
+      <td class="dim">Syne</td>
+      <td class="src">.scan-terminal h2</td>
+    </tr><tr>
+      <td class="t">The worker will report each verified stage.</td>
+      <td class="n"><b>13</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">Manrope</td>
+      <td class="src">.scan-terminal p:not(.eyebrow)</td>
+    </tr><tr>
+      <td class="t">QUEUED</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-terminal code</td>
+    </tr><tr>
+      <td class="t">Repositories</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-steps li</td>
+    </tr><tr>
+      <td class="t">Code evidence</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-steps li</td>
+    </tr><tr>
+      <td class="t">Local AI review</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-steps li</td>
+    </tr><tr>
+      <td class="t">Skill graph</td>
+      <td class="n"><b>8</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-steps li</td>
+    </tr><tr>
+      <td class="t">RETRY SCAN</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-actions button</td>
+    </tr><tr>
+      <td class="t">CLOSE</td>
+      <td class="n"><b>9</b></td>
+      <td class="n dim">400</td>
+      <td class="dim">DM Mono</td>
+      <td class="src">.scan-actions button</td>
+    </tr></tbody>
+    </table>
+  </details>
+  </div>
+
+  <div class="card">
+    <h2>动态渲染文本（模板级字号）</h2>
+    <p class="note" style="margin:0 0 8px">Growth Log / AI 复核 / 证据抽屉 / 路线图由 TS 在运行时渲染，此处给出其模板选择器对应的字号。</p>
+    <table><thead><tr><th>模块</th><th>选择器</th><th class="n">字号 px</th><th>对应文字</th></tr></thead><tbody><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-intro</td><td class="n"><b>12px</b></td><td class="t dim">模块导语</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-composer-head</td><td class="n"><b>9px</b></td><td class="t dim">撰写区标题（MONO 大写）</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-content</td><td class="n"><b>13px/1.8</b></td><td class="t dim">正文 Textarea 输入文字</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-types legend</td><td class="n"><b>8px</b></td><td class="t dim">类型分组标签</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-type-label</td><td class="n"><b>9px</b></td><td class="t dim">类型单选标签</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-hint</td><td class="n"><b>8px/1.7</b></td><td class="t dim">输入提示</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-error</td><td class="n"><b>9px/1.6</b></td><td class="t dim">错误提示</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-save</td><td class="n"><b>10px</b></td><td class="t dim">保存按钮</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-note</td><td class="n"><b>8px/1.8</b></td><td class="t dim">页脚说明</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-warning</td><td class="n"><b>9px/1.7</b></td><td class="t dim">警示文案</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-export</td><td class="n"><b>9px</b></td><td class="t dim">导出按钮</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-timeline-head h3</td><td class="n"><b>17px</b></td><td class="t dim">「时间线」小标题（唯一 17px）</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-count</td><td class="n"><b>8px</b></td><td class="t dim">记录计数</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-record-time b</td><td class="n"><b>16px</b></td><td class="t dim">记录日期数字</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-record-time small</td><td class="n"><b>8px</b></td><td class="t dim">记录月份</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-record-text</td><td class="n"><b>13px</b></td><td class="t dim">记录正文</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-tag</td><td class="n"><b>8px</b></td><td class="t dim">标签</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-delete / .growth-confirm-yes / -cancel</td><td class="n"><b>8px</b></td><td class="t dim">删除与二次确认按钮</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-confirm-text</td><td class="n"><b>8px</b></td><td class="t dim">二次确认提示</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-empty b / span</td><td class="n"><b>13px / 9px</b></td><td class="t dim">空态标题与说明</td></tr><tr>
+  <td class="dim">Growth Log</td><td class="src">.growth-status-list dt / dd</td><td class="n"><b>8px / 9px</b></td><td class="t dim">导出状态键值</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.growth-ai-head h3</td><td class="n"><b>22px</b></td><td class="t dim">卡片标题</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.growth-ai-intro</td><td class="n"><b>12px</b></td><td class="t dim">卡片导语</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.growth-ai-notice</td><td class="n"><b>9px/1.7</b></td><td class="t dim">提示条</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.growth-ai-status / -ghost / -chip</td><td class="n"><b>8px</b></td><td class="t dim">状态徽标与操作</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-model / .ai-state / .ai-node / .ai-suff / .ai-edited</td><td class="n"><b>8px</b></td><td class="t dim">模型名、状态、节点路径、后缀、编辑标记</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-card-time</td><td class="n"><b>9px</b></td><td class="t dim">生成时间</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-card-progress b / span</td><td class="n"><b>20px / 8px</b></td><td class="t dim">进度数值与单位</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-card-summary</td><td class="n"><b>13px</b></td><td class="t dim">总评</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-card-snapshot</td><td class="n"><b>9px/1.7</b></td><td class="t dim">快照数据</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-finding-name</td><td class="n"><b>14px</b></td><td class="t dim">问题名</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-facts dt / dd / dd small</td><td class="n"><b>8px / 11.5px / 10px</b></td><td class="t dim">事实键值</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-quote-flag / .ai-points span / .ai-decision</td><td class="n"><b>8px</b></td><td class="t dim">引用标记、要点、结论</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-edit label span / input / select</td><td class="n"><b>8px / 11px</b></td><td class="t dim">人工修正表单</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.ai-card-hint</td><td class="n"><b>8px/1.6</b></td><td class="t dim">卡片注释</td></tr><tr>
+  <td class="dim">AI 复核</td><td class="src">.growth-analyze</td><td class="n"><b>8px</b></td><td class="t dim">「AI 复核」按钮</td></tr><tr>
+  <td class="dim">证据抽屉</td><td class="src">.evidence-item &gt; span</td><td class="n"><b>8px</b></td><td class="t dim">证据编号/时间</td></tr><tr>
+  <td class="dim">证据抽屉</td><td class="src">.evidence-item p</td><td class="n"><b>11px/1.6</b></td><td class="t dim">代码说明</td></tr><tr>
+  <td class="dim">证据抽屉</td><td class="src">.evidence-item code</td><td class="n"><b>8px</b></td><td class="t dim">代码文件名</td></tr><tr>
+  <td class="dim">证据抽屉</td><td class="src">.capabilities span</td><td class="n"><b>8px</b></td><td class="t dim">能力标签</td></tr><tr>
+  <td class="dim">路线图</td><td class="src">.roadmap article span / small</td><td class="n"><b>8px/1.5</b></td><td class="t dim">阶段标签</td></tr><tr>
+  <td class="dim">路线图</td><td class="src">.roadmap article b</td><td class="n"><b>10px/1.5</b></td><td class="t dim">阶段名</td></tr><tr>
+  <td class="dim">路线图</td><td class="src">.roadmap article p</td><td class="n"><b>11px</b></td><td class="t dim">阶段说明</td></tr><tr>
+  <td class="dim">Toast</td><td class="src">.toast</td><td class="n"><b>10px</b></td><td class="t dim">提示条文字</td></tr></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>需要注意的 6 点</h2>
+    <ul class="find">
+      <li><b>正文几乎全部落在 8–10px。</b>115 / 175 处 ≤10px，其中 51 处正好 8px；中文界面下 8px 汉字实际高度不足 8px，是当前最直接的可读性风险。</li>
+      <li><b>字号层级过密。</b>7/8/9/10/11 五档相邻差值仅 1px，视觉上无法区分，等于只有「小字」一档。建议收敛为 8 / 10 / 12 三档。</li>
+      <li><b>Modal 内眉标被覆盖。</b><code>.modal p{font-size:14px}</code> 特异性 (0,1,1) 高于 <code>.eyebrow</code> (0,1,0)，导致弹窗内的 SCORING PROTOCOL 渲染为 14px 而非 10px，字号脱离眉标体系。</li>
+      <li><b>Quest / Boss 正文掉回 16px。</b><code>#questDescription</code>、<code>#bossDescription</code> 未单独声明字号，继承 body 的 16px，与旁边 8–13px 的界面文字形成突兀的第三套层级。</li>
+      <li><b>7px 与 19 / 25 / 12 等一次性字号。</b><code>.passport-actions button</code> 7px（护照卡按钮，全页最小）、<code>.node-ring b</code> 25px 与折叠态 19px，均无对应设计梯度。</li>
+      <li><b>动态区新增 17px / 11.5px / 22px 等孤立档位。</b><code>.growth-timeline-head h3</code> 17px、<code>.ai-facts dd</code> 11.5px、<code>.growth-ai-head h3</code> 22px — 与静态区无对应关系，两套体系并行。</li>
+    </ul>
+    <p class="note">基准口径：rem 按 16px、620px 以内的 @media 规则不计（桌面视口不生效）；<code>.hero h1</code> 的 clamp(48px, 6.2vw, 92px) 在 1440px 下算出 89.3px。</p>
+  </div>
+</div></body></html>

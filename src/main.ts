@@ -1,5 +1,11 @@
 import type { AiProvider, AiSettings, AnalysisResult, AuthState, CareerTarget, DeveloperProfile, PublicPassport, Quest, ScanRecord, ScanStage, Skill, SkillKey } from '../shared/types.js';
 import { applyTranslations, getLocale, setLocale, t, type MessageKey } from './i18n.js';
+import { initGrowthRecords } from './growth.js';
+import { initGrowthInsight } from './growth-insight.js';
+import { initGrowthAnalysis } from './growth-ai.js';
+import { initSkillTree } from './skill-tree.js';
+import { initSkillMap } from './skill-map.js';
+import { initOverview } from './overview.js';
 
 type UiSkill = Omit<Skill, 'score' | 'repositoryCount' | 'evidenceScore'> & { score?: number; repositoryCount?: number; evidenceScore?: number };
 const skillKeys: SkillKey[] = ['python', 'fastapi', 'api', 'llm', 'testing', 'database', 'rag', 'agents', 'evaluation'];
@@ -85,7 +91,13 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAiSetti
 async function initialize(){
   const publicMatch=location.pathname.match(/^\/p\/([A-Za-z0-9-]+)$/);
   if(publicMatch){await initializePublic(publicMatch[1]!);return}
-  applyTranslations();setConnection('checking','connection.checking.title','connection.checking.detail');authStatePromise=getAuthState();const state=await authStatePromise;
+  applyTranslations();
+  // V0.4: the GitHub passport, scan pipeline, quests and career target are retired
+  // from the UI. Their code stays for reuse, but no legacy request or profile write
+  // may run while the entry button is hidden.
+  if(syncButton.hidden)return;
+  setConnection('checking','connection.checking.title','connection.checking.detail');
+  authStatePromise=getAuthState();const state=await authStatePromise;
   if(!state.connected||!state.user){setAction('action.connect');if(!state.unavailable)setConnection('disconnected','connection.disconnected.title','connection.disconnected.detail');const error=new URLSearchParams(location.search).get('error');if(error)showToast(t(error==='oauth_state'?'toast.authExpired':'toast.authFailed'));return}
   aiButton.disabled=false;setProfile(state.user);setAction('action.scan');setConnection('connected','connection.connected.title','connection.connected.detail',{login:state.user.login});await loadPassportSettings();
   try{const latest=await api<ScanRecord|null>('/api/scans/latest');if(latest?.status==='completed'&&latest.result)renderAnalysis(latest.result);if(latest&&(latest.status==='queued'||latest.status==='running'))await followScan(latest);const target=await api<CareerTarget|null>('/api/career-target');if(target)renderCareer(target)}catch(error){showToast(error instanceof Error?error.message:'Could not restore the latest scan')}
@@ -93,3 +105,16 @@ async function initialize(){
 }
 
 document.querySelectorAll<HTMLButtonElement>('.skill-node').forEach(node=>node.addEventListener('click',()=>openSkill(node.dataset.skill as SkillKey)));must<HTMLButtonElement>('#drawerClose').addEventListener('click',closeDrawer);backdrop.addEventListener('click',closeDrawer);document.querySelectorAll<HTMLButtonElement>('.tree-toolbar button').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.tree-toolbar button').forEach(item=>item.classList.remove('active'));button.classList.add('active');document.querySelectorAll<HTMLButtonElement>('.skill-node').forEach(node=>node.classList.toggle('hidden',button.dataset.filter!=='all'&&node.dataset.domain!==button.dataset.filter))}));must<HTMLButtonElement>('#explainBtn').addEventListener('click',()=>{modal.classList.add('open');modal.setAttribute('aria-hidden','false')});must<HTMLButtonElement>('#modalClose').addEventListener('click',()=>modal.classList.remove('open'));modal.addEventListener('click',event=>{if(event.target===modal)modal.classList.remove('open')});document.querySelectorAll<HTMLButtonElement>('[data-toast-key]').forEach(button=>button.addEventListener('click',()=>showToast(t(button.dataset.toastKey as MessageKey))));must<HTMLButtonElement>('#acceptQuest').addEventListener('click',async()=>{try{renderQuest(await api<Quest>('/api/quests/accept',{method:'POST'}));showToast(t('toast.quest'))}catch(error){showToast(error instanceof Error?error.message:'Quest could not be accepted')}});must<HTMLButtonElement>('#publishPassport').addEventListener('click',togglePassport);must<HTMLButtonElement>('#sharePassport').addEventListener('click',sharePassport);must<HTMLFormElement>('#bossForm').addEventListener('submit',async event=>{event.preventDefault();const button=child<HTMLButtonElement>(event.currentTarget as HTMLFormElement,'button');button.disabled=true;try{const target=await api<CareerTarget>('/api/career-target',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role:must<HTMLInputElement>('#targetRole').value,jobDescription:must<HTMLTextAreaElement>('#jobDescription').value})});renderCareer(target);showToast(t('toast.roadmap'))}catch(error){showToast(error instanceof Error?error.message:'Career target could not be generated')}finally{button.disabled=false}});syncButton.addEventListener('click',handleConnectAction);scanRetry.addEventListener('click',runScan);scanClose.addEventListener('click',closeScan);logoutButton.addEventListener('click',async()=>{await api('/api/auth/logout',{method:'POST'});location.assign('/')});must<HTMLButtonElement>('#profileAvatar').addEventListener('click',()=>{must<HTMLElement>('.passport-card').scrollIntoView({behavior:'smooth',block:'center'});showToast(t('toast.passport'))});must<HTMLButtonElement>('#languageToggle').addEventListener('click',()=>setLocale(getLocale()==='en'?'zh':'en'));document.addEventListener('devtree:localechange',()=>{if(connectionView)setConnection(connectionView.state,connectionView.title,connectionView.detail,connectionView.params);if(currentAnalysis)renderAnalysis(currentAnalysis);else if(currentProfile)setProfile(currentProfile);if(currentJob)renderScan(currentJob);if(currentSkill&&drawer.classList.contains('open'))openSkill(currentSkill);if(currentQuest)renderQuest(currentQuest);if(currentCareer)renderCareer(currentCareer);renderPassportControls()});document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;closeDrawer();modal.classList.remove('open');if(!activeScan||!scanRetry.hidden||!scanClose.hidden)closeScan()});void initialize();
+
+// PEGS · Growth Records (V0.1) — independent module, wired after the existing UI.
+document.addEventListener('pegs:toast', event => showToast((event as CustomEvent<string>).detail));
+initGrowthRecords();
+// V0.2.1: cross-record insight is the primary AI surface, so it mounts above the
+// single-record evidence layer, which stays available as a secondary detail.
+initGrowthInsight();
+initGrowthAnalysis();
+// V0.3: the auto-growing personal skill tree, fed by reports and records.
+initSkillTree();
+// V0.4: the original skill-graph component now renders live personal data.
+initSkillMap();
+initOverview();

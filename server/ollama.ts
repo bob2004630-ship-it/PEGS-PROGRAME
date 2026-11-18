@@ -9,7 +9,7 @@ export function assertSafeAiEndpoint(provider:AiProvider,baseUrl:string,extraHos
   const url=new URL(baseUrl);const hostname=url.hostname.toLowerCase();const allowed=new Set(extraHosts.split(',').map(host=>host.trim().toLowerCase()).filter(Boolean));
   if(url.username||url.password)throw new Error('AI Base URL must not contain credentials.');
   if(provider==='ollama'){if(!['http:','https:'].includes(url.protocol))throw new Error('Ollama requires an HTTP or HTTPS Base URL.');if(!LOCAL_AI_HOSTS.has(hostname)&&!allowed.has(hostname))throw new Error(`AI host ${hostname} is not allowed. Add it to AI_ALLOWED_HOSTS on the server.`)}
-  else{if(url.protocol!=='https:')throw new Error('Cloud AI providers require HTTPS.');if(hostname!=='api.openai.com'&&!allowed.has(hostname))throw new Error(`AI host ${hostname} is not allowed. Add it to AI_ALLOWED_HOSTS on the server.`)}
+  else{if(url.protocol!=='https:')throw new Error('Cloud AI providers require HTTPS.');if(hostname!=='api.openai.com'&&hostname!=='api.deepseek.com'&&!allowed.has(hostname))throw new Error(`AI host ${hostname} is not allowed. Add it to AI_ALLOWED_HOSTS on the server.`)}
   return url.toString().replace(/\/$/,'');
 }
 function config(override?:AiRuntimeSettings) {
