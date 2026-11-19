@@ -6,7 +6,8 @@
 
 - 产品版本：**V0.6.3**（版本基线归档；功能与 V0.6.2 相同：统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
 - 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）+ `b6d87c9`（交接文档校正）。
-- 代码基线：`tag v0.6.3`；`stable` 与 `dev` 都指向该标签，用 `git rev-parse v0.6.3` 取确切值，不要在本文件里写死短哈希。
+- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 与 `dev` 在该标签之后追加了一次文档提交（远程备份记录），代码内容与标签完全一致。
+- 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
   - `dev`：活跃开发，隔离数据。
@@ -124,7 +125,38 @@ V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过�
 - 不要切换或重置根目录 `main` 的未提交工作。
 - 不要把 `pegs-ux-eval-assets/`、`pegs-v06-assets/`、`PEGS-UX-Evaluation-*.html`
   纳入 Git：里面是真实成长记录截图和引文。需要入库时先做脱敏副本。
+- 不要向 `origin`（DevTree 原库）推送 PEGS 代码；PEGS 只推 `pegs`。
+- 不要对 `pegs` 使用 `--force`、`--mirror` 或 `--all`。
 
 ## 8. 下一步
 
 按产品报告中的优先级推进：语义去重、能力证据面板、周/月回顾、长文技能提取分段、完整导出、模型配置向导。每项先在 `dev` 完成并验证，再晋级 `stable`。
+
+## 9. 远程备份（pegs）
+
+| 项目 | 值 |
+|---|---|
+| 远程地址 | `https://github.com/bob2004630-ship-it/PEGS-PROGRAME.git` |
+| 可见性 | **私有**（匿名 API 返回 404，匿名 clone 被拒） |
+| 已推送引用 | `stable`、`dev` → `3fb902d`；`v0.6.3` → `3fb902d`（annotated，tag 对象 `6c7e14b`） |
+| 未推送引用 | `main`（`4ce7577`）、`archive/pegs-deliverables-2026-11-19`、`docs/pegs-independence` |
+| 远程默认分支 | 仍是 `main`（`4ce7577`），需在 GitHub 设置里改成 `stable`，尚未执行 |
+| origin | DevTree 原库 `LimaCxu/devtree`，未推送、未改动 |
+
+推送方式：显式引用推送 `git push pegs stable:stable dev:dev v0.6.3:v0.6.3`，
+未使用 `--all`、`--mirror`、`--tags` 或强制推送；远程 `main` 未被覆盖。
+
+推送前做了全历史审计（26 个提交、126 个历史路径）：
+
+- 无 API Key、Token、私钥、JWT、云厂商密钥。
+- 无个人成长记录原文、无截图、无压缩包、无数据库文件。
+- 唯一命中项：文档中的本机绝对路径 `C:\Users\ZhouZK\...`（HANDOFF / PROJECT /
+  ISOLATION-TEST），属本机环境描述，不含凭据。历史已推送，如需消除须改写历史，
+  不在当前授权范围。
+
+日常备份推送（不含强制）：
+
+```powershell
+git -C .pegs-worktrees\dev push pegs stable:stable dev:dev
+git push pegs v0.6.3:v0.6.3
+```
