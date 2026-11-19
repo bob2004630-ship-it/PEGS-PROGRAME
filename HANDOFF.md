@@ -43,9 +43,9 @@
 
 | 入口 | 路径 |
 |---|---|
-| 开发版启动 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev.cmd` |
-| 停止稳定版 | `.pegs-worktrees\stable\scripts\launchers\PEGS Stable Stop.cmd` |
-| 停止开发版 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev Stop.cmd` |
+| 开发版启动 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev.cmd`（`scripts\launchers\` 下有同步副本） |
+| 停止稳定版 | `.pegs-worktrees\stable\scripts\launchers\PEGS Stable Stop.cmd`（同上） |
+| 停止开发版 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev Stop.cmd`（同上） |
 | 旧快捷方式 | `scripts\launchers\archive\`（从桌面移出，未删除，仍可双击） |
 
 Agent 开发时直接在工作树内启动，不依赖桌面图标：
