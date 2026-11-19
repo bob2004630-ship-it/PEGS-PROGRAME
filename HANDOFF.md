@@ -156,8 +156,8 @@ V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过�
 |---|---|
 | 远程地址 | `https://github.com/bob2004630-ship-it/PEGS-PROGRAME.git` |
 | 可见性 | **私有**（匿名 API 返回 404，匿名 clone 被拒） |
-| 已推送引用 | `stable`、`dev` → `3fb902d`；`v0.6.3` → `3fb902d`（annotated，tag 对象 `6c7e14b`） |
-| 未推送引用 | 本地 `stable` / `dev` 已到 `b2e51b5`（桌面入口精简）；`main`（`4ce7577`）、`archive/pegs-deliverables-2026-11-19`、`docs/pegs-independence` |
+| 已推送引用 | `stable`、`dev` → `3ca3969`（2026-11-20 同步桌面入口精简）；`main` → `4ce7577`；`v0.6.3` → `3fb902d`（annotated，tag 对象 `6c7e14b`） |
+| 未推送引用 | `archive/pegs-deliverables-2026-11-19`、`docs/pegs-independence`；本地 `stable` / `dev` 与远程已对齐 |
 | 远程默认分支 | 仍是 `main`（`4ce7577`），需在 GitHub 设置里改成 `stable`，尚未执行 |
 | origin | DevTree 原库 `LimaCxu/devtree`，未推送、未改动 |
 
