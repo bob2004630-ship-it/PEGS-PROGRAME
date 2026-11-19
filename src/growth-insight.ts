@@ -14,6 +14,7 @@ import {
   GROWTH_INSIGHT_MAX_HISTORY,
   GROWTH_GOAL_MAX_LENGTH,
   normalizeGoalText,
+  resolveInsightRecords,
   selectInsightContext,
   type ConfirmedSkill,
   type GrowthDataSufficiency,
@@ -21,17 +22,22 @@ import {
   type GrowthGoal,
   type GrowthInsightRecord,
   type GrowthInsightResponse,
-  type GrowthInsightScope
+  type GrowthInsightScope,
+  type InsightSourceRecord
 } from '../shared/growth-insight.js';
 import { GROWTH_SKILL_CATALOG, type GrowthAiErrorCode, type GrowthAiStatus } from '../shared/growth-analysis.js';
 import { LocalGrowthRepository, type GrowthRecord } from './growth-store.js';
 import { effectiveFinding, LocalGrowthAnalysisRepository } from './growth-analysis-store.js';
 import { LocalGrowthGoalRepository } from './growth-goal-store.js';
 import { LocalGrowthInsightRepository, type GrowthInsightStorageStatus } from './growth-insight-store.js';
+import { InsightError, requestInsight } from './growth-ai-client.js';
+import { loadGrowthMemory, memoryPrompt, rebuildGrowthMemory, updateGrowthMemoryFromInsight } from './pegs-memory.js';
+import { flushPegsSync } from './pegs-sync.js';
+import type { PegsMemory } from '../shared/pegs-state.js';
 
 const copyEn = {
   eyebrow: 'AI GROWTH INSIGHT / CROSS-RECORD',
-  title: 'Where your growth is heading.',
+  title: 'Where your growth is heading',
   intro:
     'One reading of everything you have logged: what you studied, what you actually practised, what is still unproven, and what to do next. Runs only when you press the button — nothing is uploaded automatically.',
   goalLabel: 'GROWTH GOAL',
@@ -97,7 +103,7 @@ const copyEn = {
   historyLatest: 'LATEST',
   historyOpen: 'VIEW',
   citeTitle: 'Records cited ({count})',
-  emptyTitle: 'No insight yet.',
+  emptyTitle: 'No insight yet',
   emptyBody: 'Press GENERATE GROWTH INSIGHT once you have a few records. Earlier runs are kept, never replaced.',
   toastSaved: 'Growth insight generated.',
   toastGoalSaved: 'Growth goal saved.',
@@ -110,14 +116,23 @@ const copyEn = {
   errorInvalid: 'The model returned an unusable result, so nothing was saved.',
   errorRate: 'Too many runs in a minute. Wait a moment and retry.',
   errorNotConfigured: 'AI is not configured on the server, so no request was sent.',
-  errorGeneric: 'Request failed: {detail}'
+  errorGeneric: 'Request failed: {detail}',
+  memoryLabel: 'LONG-TERM MEMORY',
+  memoryEmpty: 'No long-term memory yet. Generate an insight once and PEGS will start accumulating a summary that later runs build on.',
+  memoryMeta: 'Covers {records} records · updated {at}',
+  memoryRebuild: 'REBUILD MEMORY',
+  memoryRebuilding: 'REBUILDING {batch}/{batches}…',
+  memoryReady: 'Long-term memory rebuilt.',
+  memoryFailed: 'Memory rebuild failed: {detail}',
+  memoryStale: '{count} newer records are not in this memory yet — rebuild it to include them.',
+  memoryArchiveHint: 'The previous memory is archived on disk before a rebuild.'
 } as const;
 
 type CopyKey = keyof typeof copyEn;
 
 const copyZh: Record<CopyKey, string> = {
   eyebrow: 'AI 成长洞察 / 综合分析',
-  title: '你正在往哪里长。',
+  title: '你正在往哪里长',
   intro:
     '把你写下的所有记录合成一次阅读：学了什么、真正做了什么、哪些还只是说法、下一步该做什么。只在你点击按钮时才会发送记录，不会自动上传任何历史数据。',
   goalLabel: '成长目标',
@@ -183,7 +198,7 @@ const copyZh: Record<CopyKey, string> = {
   historyLatest: '最新',
   historyOpen: '查看',
   citeTitle: '引用的记录（{count} 条）',
-  emptyTitle: '还没有成长洞察。',
+  emptyTitle: '还没有成长洞察',
   emptyBody: '积累几条记录后点击「生成成长分析」。历史结果会保留，不会被覆盖。',
   toastSaved: '成长洞察已生成。',
   toastGoalSaved: '成长目标已保存。',
@@ -196,7 +211,16 @@ const copyZh: Record<CopyKey, string> = {
   errorInvalid: '模型返回的结果不可用，本次未保存。',
   errorRate: '一分钟内请求过多，请稍后再试。',
   errorNotConfigured: '服务端尚未配置 AI，本次没有发起请求。',
-  errorGeneric: '请求失败：{detail}'
+  errorGeneric: '请求失败：{detail}',
+  memoryLabel: '长期成长记忆',
+  memoryEmpty: '还没有长期记忆。生成一次成长分析后，PEGS 会开始积累一份后续分析可以继承的长期摘要。',
+  memoryMeta: '覆盖 {records} 条记录 · 更新于 {at}',
+  memoryRebuild: '重新生成记忆',
+  memoryRebuilding: '正在重建 {batch}/{batches}…',
+  memoryReady: '长期记忆已重建。',
+  memoryFailed: '记忆重建失败：{detail}',
+  memoryStale: '还有 {count} 条新记录尚未纳入这份长期记忆，点击「重新生成记忆」即可更新。',
+  memoryArchiveHint: '重建前会先把旧记忆归档到本地磁盘。'
 };
 
 const dictionaries: Record<Locale, Record<CopyKey, string>> = { en: copyEn, zh: copyZh };
@@ -232,44 +256,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: stri
   return node;
 }
 
-class InsightError extends Error {
-  readonly code: GrowthAiErrorCode | 'network';
-
-  constructor(code: GrowthAiErrorCode | 'network', detail?: string) {
-    super(detail || code);
-    this.name = 'InsightError';
-    this.code = code;
-  }
-}
-
-interface InsightRequest {
-  records: { id: string; createdAt: string; category: string; content: string }[];
-  goal: string;
-  confirmedSkills: ConfirmedSkill[];
-  previousSummary: string;
-}
-
-async function requestInsight(payload: InsightRequest): Promise<GrowthInsightResponse> {
-  let response: Response;
-  try {
-    response = await fetch('/api/growth/insight', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(150_000)
-    });
-  } catch (error) {
-    const timeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-    throw new InsightError(timeout ? 'ai_timeout' : 'network', error instanceof Error ? error.message : undefined);
-  }
-  const data = (await response.json().catch(() => null)) as (Partial<GrowthInsightResponse> & { error?: string; code?: GrowthAiErrorCode }) | null;
-  if (!response.ok) throw new InsightError(data?.code ?? 'ai_request_failed', data?.error ?? undefined);
-  if (!data?.insight?.insight || typeof data.insight.insight.growthSummary !== 'string' || !Array.isArray(data.insight.inputRecordIds)) {
-    throw new InsightError('ai_invalid_response');
-  }
-  return { insight: data.insight, latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : 0 };
-}
-
 function newInsightId(): string {
   const api = globalThis.crypto;
   if (api && typeof api.randomUUID === 'function') return `gi_${api.randomUUID()}`;
@@ -290,6 +276,10 @@ interface Refs {
   scopeHint: HTMLElement;
   generate: HTMLButtonElement;
   notice: HTMLElement;
+  memory: HTMLElement;
+  memoryText: HTMLElement;
+  memoryMeta: HTMLElement;
+  memoryButton: HTMLButtonElement;
   view: HTMLElement;
   empty: HTMLElement;
   history: HTMLElement;
@@ -319,6 +309,10 @@ class GrowthInsightView {
   private editingGoal = false;
   private viewing: string | null = null;
   private error: string | null = null;
+  private memory: PegsMemory | null = null;
+  private rebuilding = false;
+  private rebuildProgress = '';
+  private refreshing: Promise<void> | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -409,6 +403,18 @@ class GrowthInsightView {
 
     setup.append(goalCard, run);
 
+    const memory = element('div', 'gi-memory');
+    const memoryHead = element('div', 'gi-memory-head');
+    const memoryLabel = element('span', 'gi-label');
+    memoryLabel.dataset.gi = 'memoryLabel';
+    const memoryButton = element('button', 'gi-ghost');
+    memoryButton.type = 'button';
+    memoryButton.dataset.gi = 'memoryRebuild';
+    memoryHead.append(memoryLabel, memoryButton);
+    const memoryText = element('p', 'gi-memory-text');
+    const memoryMeta = element('span', 'gi-memory-meta');
+    memory.append(memoryHead, memoryText, memoryMeta);
+
     const notice = element('p', 'gi-notice');
     notice.id = 'giNotice';
     notice.setAttribute('role', 'status');
@@ -433,7 +439,7 @@ class GrowthInsightView {
     const historyList = element('div', 'gi-history-list');
     history.append(historySummary, historyList);
 
-    section.append(head, intro, setup, notice, view, empty, history);
+    section.append(head, intro, setup, notice, memory, view, empty, history);
     this.root.append(section);
 
     return {
@@ -450,6 +456,10 @@ class GrowthInsightView {
       scopeHint,
       generate,
       notice,
+      memory,
+      memoryText,
+      memoryMeta,
+      memoryButton,
       view,
       empty,
       history,
@@ -471,6 +481,7 @@ class GrowthInsightView {
       if (action === 'goal-clear') void this.clearGoal();
     });
     this.refs.generate.addEventListener('click', () => void this.generate());
+    this.refs.memoryButton.addEventListener('click', () => void this.rebuildMemory());
     this.refs.historyList.addEventListener('click', event => {
       const id = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-insight-id]')?.dataset.insightId;
       if (!id) return;
@@ -489,6 +500,9 @@ class GrowthInsightView {
       if (event.key && !event.key.startsWith('pegs.growth.')) return;
       void this.refresh();
     });
+    // V0.6 fix: saving a record dispatches this event, but the view used to ignore
+    // it, so an insight pressed right after a save could analyse a stale list.
+    document.addEventListener('pegs:growth-changed', () => void this.refresh());
   }
 
   private applyCopy(): void {
@@ -502,17 +516,29 @@ class GrowthInsightView {
 
   /* ---------------- data ---------------- */
 
-  private async refresh(): Promise<void> {
-    const [records, analyses, goalResult, insightResult] = await Promise.all([
+  private refresh(): Promise<void> {
+    // Coalesce overlapping refreshes: a save fires one event, a manual action can
+    // fire another, and both must leave the view on the newest data.
+    if (this.refreshing) return this.refreshing;
+    this.refreshing = this.loadAll().finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async loadAll(): Promise<void> {
+    const [records, analyses, goalResult, insightResult, memoryResult] = await Promise.all([
       this.records.load(),
       this.analyses.load(),
       this.goals.load(),
-      this.repository.load()
+      this.repository.load(),
+      loadGrowthMemory()
     ]);
     this.recordList = records.records;
     this.goal = goalResult.goal;
     this.insights = insightResult.insights;
     this.storageStatus = insightResult.status;
+    this.memory = memoryResult.memory.summary ? memoryResult.memory : null;
     this.confirmed = this.collectConfirmed(analyses.analyses);
 
     const context = selectInsightContext(
@@ -568,6 +594,7 @@ class GrowthInsightView {
     this.renderGoal();
     this.renderScope();
     this.renderNotice();
+    this.renderMemory();
     this.renderView();
     this.renderHistory();
   }
@@ -662,6 +689,33 @@ class GrowthInsightView {
     this.refs.notice.hidden = message === '';
     this.refs.notice.textContent = message;
     this.refs.notice.dataset.tone = tone;
+  }
+
+  private renderMemory(): void {
+    const memory = this.memory;
+    const configured = this.status ? this.status.configured : true;
+    this.refs.memoryText.textContent = memory?.summary || text('memoryEmpty');
+    this.refs.memoryText.dataset.empty = memory?.summary ? 'false' : 'true';
+    const meta = memory?.summary
+      ? fill(text('memoryMeta'), { records: memory.recordCount, at: formatStamp(memory.updatedAt) })
+      : text('memoryArchiveHint');
+    // V0.6: make staleness visible instead of silently analysing with old memory.
+    const stale = memory?.summary ? this.uncoveredRecords(memory) : 0;
+    this.refs.memoryMeta.textContent = stale > 0 ? `${meta} · ${fill(text('memoryStale'), { count: stale })}` : meta;
+    this.refs.memoryMeta.dataset.stale = stale > 0 ? 'true' : 'false';
+    this.refs.memoryButton.disabled = this.rebuilding || this.running || this.scope.recordCount === 0 || !configured;
+    this.refs.memoryButton.textContent = this.rebuilding ? this.rebuildProgress || text('memoryRebuild') : text('memoryRebuild');
+  }
+
+  /** Records saved after the memory's `coveredUntil` were never folded in. */
+  private uncoveredRecords(memory: PegsMemory): number {
+    if (!memory.coveredUntil) return this.recordList.length;
+    const covered = Date.parse(memory.coveredUntil);
+    if (!Number.isFinite(covered)) return 0;
+    return this.recordList.filter(record => {
+      const stamp = Date.parse(record.createdAt);
+      return Number.isFinite(stamp) ? stamp > covered : false;
+    }).length;
   }
 
   private currentRecord(): GrowthInsightRecord | null {
@@ -962,27 +1016,50 @@ class GrowthInsightView {
   }
 
   private async generate(): Promise<void> {
-    if (this.running || this.scope.recordCount === 0) return;
+    if (this.running) return;
     this.running = true;
     this.error = null;
     this.render();
 
-    const context = selectInsightContext(
-      this.recordList.map(record => ({ id: record.id, createdAt: record.createdAt, category: record.category, content: record.content }))
-    );
-    const latest = this.insights[0];
     try {
+      // V0.6 fix: always re-read the records first. The composer dispatches
+      // "growth changed" asynchronously, so this list could be one save behind.
+      await this.refresh();
+      // Then wait for the queued mirror write and read the server's authoritative
+      // copy, so a record saved seconds ago is never missing from the run.
+      await flushPegsSync();
+      const merged = resolveInsightRecords(this.sourceRecords(this.recordList), await this.remoteRecords());
+      const context = selectInsightContext(merged);
+      this.scope = context.scope;
+      this.sufficiency = context.sufficiency;
+      this.spanDays = context.spanDays;
+      this.render();
+      if (context.selected.length === 0) {
+        this.error = text('noticeNoRecords');
+        return;
+      }
+
+      const memory = this.memory;
+      const latest = this.insights[0];
       const response = await requestInsight({
         records: context.selected,
         goal: this.goal?.text ?? '',
         confirmedSkills: this.confirmed,
-        previousSummary: latest ? latest.insight.growthSummary.slice(0, 600) : ''
+        previousSummary: memoryPrompt(memory) || (latest ? latest.insight.growthSummary.slice(0, 600) : ''),
+        memoryMode: Boolean(memory?.summary)
       });
       const record: GrowthInsightRecord = {
         ...response.insight,
         id: newInsightId()
       };
       await this.repository.save(record);
+      // Keep the long-term memory growing from the same run; a memory failure
+      // must never discard the insight the user just paid for.
+      try {
+        await updateGrowthMemoryFromInsight(memory, response, context.selected);
+      } catch (memoryError) {
+        console.warn('[PEGS] long-term memory update failed:', memoryError);
+      }
       this.viewing = null;
       await this.refresh();
       this.toast(text('toastSaved'));
@@ -991,6 +1068,71 @@ class GrowthInsightView {
       this.toast(this.error);
     } finally {
       this.running = false;
+      this.render();
+    }
+  }
+
+  /** Local records in the shape the shared insight selector expects. */
+  private sourceRecords(records: readonly GrowthRecord[]): InsightSourceRecord[] {
+    return records.map(record => ({
+      id: record.id,
+      createdAt: record.createdAt,
+      category: record.category,
+      content: record.content
+    }));
+  }
+
+  /**
+   * The durable copy on disk. When the local API is unreachable this returns an
+   * empty list and the local cache is used, exactly like V0.5 offline behaviour.
+   */
+  private async remoteRecords(): Promise<InsightSourceRecord[]> {
+    try {
+      const response = await fetch('/api/pegs/records', { cache: 'no-store' });
+      if (!response.ok) return [];
+      const payload = (await response.json()) as { records?: unknown };
+      if (!Array.isArray(payload.records)) return [];
+      return payload.records
+        .filter((item): item is GrowthRecord => {
+          if (!item || typeof item !== 'object') return false;
+          const raw = item as Record<string, unknown>;
+          return (
+            typeof raw.id === 'string' &&
+            typeof raw.content === 'string' &&
+            typeof raw.createdAt === 'string' &&
+            Number.isFinite(Date.parse(raw.createdAt))
+          );
+        })
+        .map(record => ({
+          id: record.id,
+          createdAt: record.createdAt,
+          category: record.category,
+          content: record.content
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  private async rebuildMemory(): Promise<void> {
+    if (this.rebuilding || this.running) return;
+    this.rebuilding = true;
+    this.rebuildProgress = '';
+    this.error = null;
+    this.render();
+    try {
+      const memory = await rebuildGrowthMemory(progress => {
+        this.rebuildProgress = fill(text('memoryRebuilding'), { batch: progress.batch, batches: progress.batches });
+        this.renderMemory();
+      });
+      this.memory = memory.summary ? memory : null;
+      this.toast(text('memoryReady'));
+    } catch (error) {
+      this.error = fill(text('memoryFailed'), { detail: this.describe(error) });
+      this.toast(this.error);
+    } finally {
+      this.rebuilding = false;
+      this.rebuildProgress = '';
       this.render();
     }
   }

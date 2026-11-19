@@ -7,14 +7,26 @@
  * (SELECT / INSERT / DELETE behind the same three methods) without touching the UI.
  */
 
+import { syncGrowthRecords } from './pegs-sync.js';
+
 export const GROWTH_STORAGE_KEY = 'pegs.growth.records.v1';
 export const GROWTH_SCHEMA_VERSION = 1;
-export const GROWTH_CONTENT_MAX_LENGTH = 3000;
+/**
+ * Storage limit only. 20,000 characters matches what one capability report could
+ * hold before the two entry points were merged, so a pasted AI report is never
+ * cut. The model analyses longer text in paragraph-aware chunks (see
+ * `GROWTH_ANALYSIS_CHUNK_CHARS` on the server); this number is not a model limit.
+ */
+export const GROWTH_CONTENT_MAX_LENGTH = 20_000;
 /** Hard cap so a single browser profile cannot exhaust the storage quota. */
 export const GROWTH_MAX_RECORDS = 1000;
 
 export const GROWTH_CATEGORIES = ['learning', 'work', 'project', 'other'] as const;
 export type GrowthCategory = (typeof GROWTH_CATEGORIES)[number];
+
+/** What kind of material the entry is; used for the timeline filter. */
+export const GROWTH_SOURCES = ['learning', 'ai-report', 'other'] as const;
+export type GrowthRecordSource = (typeof GROWTH_SOURCES)[number];
 
 export interface GrowthRecord {
   /** Stable id — becomes the primary key when records move to PostgreSQL. */
@@ -23,11 +35,20 @@ export interface GrowthRecord {
   category: GrowthCategory;
   /** ISO 8601 timestamp. */
   createdAt: string;
+  /** Optional user-facing title; older records simply have none. */
+  title?: string;
+  /** Auto-detected once, then editable. Missing on records saved before V0.6.2. */
+  source?: GrowthRecordSource;
+  /** Calendar day (YYYY-MM-DD) shown in the timeline; createdAt keeps the clock time. */
+  date?: string;
 }
 
 export interface GrowthRecordInput {
   content: string;
   category: GrowthCategory;
+  title?: string;
+  source?: GrowthRecordSource;
+  date?: string;
 }
 
 export type GrowthStorageStatus = 'ok' | 'empty' | 'corrupt' | 'unavailable';
@@ -75,8 +96,55 @@ export function isGrowthCategory(value: unknown): value is GrowthCategory {
   return typeof value === 'string' && (GROWTH_CATEGORIES as readonly string[]).includes(value);
 }
 
+export function isGrowthSource(value: unknown): value is GrowthRecordSource {
+  return typeof value === 'string' && (GROWTH_SOURCES as readonly string[]).includes(value);
+}
+
+const AI_REPORT_MARKERS = [
+  '能力报告', '能力评估', '技能评估', '综合评分', '能力矩阵', '能力等级', '技能等级',
+  '评分标准', '总分', '综合能力', '优势', '待提升', '不足之处',
+  'capability report', 'skill assessment', 'skill evaluation', 'overall score',
+  'proficiency', 'strengths', 'weaknesses', 'rating'
+] as const;
+
+const NOTE_MARKERS = ['笔记', '语法', '课程小结', '学习记录', '总结如下', '代码片段', '示例代码'] as const;
+
+/**
+ * Best-effort source detection. It only needs to be right often enough to save
+ * the user a click: an explicit choice always wins over this guess.
+ */
+export function detectGrowthSource(content: string, fileName?: string): GrowthRecordSource {
+  const text = content.trim();
+  if (!text) return 'learning';
+  const lower = text.toLowerCase();
+  if (/\.md$/i.test(fileName ?? '')) return 'other';
+
+  let score = 0;
+  for (const marker of AI_REPORT_MARKERS) if (lower.includes(marker)) score += 1;
+  if (/(能力|技能).{0,8}(报告|评估|评价)/u.test(text.slice(0, 200))) score += 2;
+  if (score >= 2) return 'ai-report';
+
+  const heading = /^#{1,3}\s+\S/m.test(text);
+  const fence = /```/.test(text);
+  const bullets = (text.match(/^\s*[-*•]\s+\S/gm) ?? []).length;
+  if (heading || fence || bullets >= 4) return 'other';
+  for (const marker of NOTE_MARKERS) if (text.slice(0, 400).includes(marker)) return 'other';
+  return 'learning';
+}
+
+function cleanTitle(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const title = value.replace(/\s+/g, ' ').trim();
+  return title ? title.slice(0, 120) : undefined;
+}
+
+function cleanDate(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : undefined;
+}
+
 /** Reads a record of unknown shape and returns a clean copy, or null if unusable. */
-function sanitizeRecord(value: unknown): GrowthRecord | null {
+export function sanitizeGrowthRecord(value: unknown): GrowthRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   const id = typeof raw.id === 'string' ? raw.id.trim() : '';
@@ -88,7 +156,19 @@ function sanitizeRecord(value: unknown): GrowthRecord | null {
   const createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : '';
   const timestamp = Date.parse(createdAt);
   if (!Number.isFinite(timestamp)) return null;
-  return { id, content, category: raw.category, createdAt: new Date(timestamp).toISOString() };
+  const iso = new Date(timestamp).toISOString();
+  const title = cleanTitle(raw.title);
+  const date = cleanDate(raw.date) ?? iso.slice(0, 10);
+  return {
+    id,
+    content,
+    category: raw.category,
+    createdAt: iso,
+    title,
+    // Older records predate the field; infer once so the timeline filter works.
+    source: isGrowthSource(raw.source) ? raw.source : detectGrowthSource(content),
+    date
+  };
 }
 
 function newestFirst(left: GrowthRecord, right: GrowthRecord): number {
@@ -117,6 +197,21 @@ function isQuotaError(error: unknown): boolean {
     error.code === 22 ||
     error.code === 1014
   );
+}
+
+/**
+ * A chosen calendar day keeps today's clock time so the record lands in the right
+ * place in the timeline; without a valid date the current instant is used.
+ */
+function createdAtFor(date?: string): string {
+  const day = cleanDate(date);
+  if (!day) return new Date().toISOString();
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  const chosen = new Date(`${day}T${hours}:${minutes}:${seconds}`);
+  return Number.isFinite(chosen.getTime()) ? chosen.toISOString() : new Date().toISOString();
 }
 
 function newId(): string {
@@ -162,14 +257,19 @@ export class LocalGrowthRepository implements GrowthRepository {
       throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
     }
 
+    const createdAt = createdAtFor(input.date);
     const record: GrowthRecord = {
       id: newId(),
       content,
       category: input.category,
-      createdAt: new Date().toISOString()
+      createdAt,
+      title: cleanTitle(input.title),
+      source: isGrowthSource(input.source) ? input.source : detectGrowthSource(content),
+      date: cleanDate(input.date) ?? createdAt.slice(0, 10)
     };
     const next = [record, ...current.records].slice(0, GROWTH_MAX_RECORDS);
     this.write(next);
+    syncGrowthRecords(next);
     return record;
   }
 
@@ -180,6 +280,7 @@ export class LocalGrowthRepository implements GrowthRepository {
     }
     const next = current.records.filter(record => record.id !== id);
     this.write(next);
+    syncGrowthRecords(next);
     return next;
   }
 
@@ -234,7 +335,7 @@ export class LocalGrowthRepository implements GrowthRepository {
     const seen = new Set<string>();
     let dropped = 0;
     for (const item of list) {
-      const record = sanitizeRecord(item);
+      const record = sanitizeGrowthRecord(item);
       if (!record || seen.has(record.id)) {
         dropped += 1;
         continue;

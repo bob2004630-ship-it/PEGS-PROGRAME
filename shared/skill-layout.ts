@@ -48,7 +48,18 @@ export interface LayoutResult {
   maxDepth: number;
 }
 
-const KIND_WEIGHT: Record<SkillNodeKind, number> = { domain: 0, skill: 1, platform: 2, project: 3 };
+const KIND_WEIGHT: Record<SkillNodeKind, number> = {
+  domain: 0,
+  knowledge: 1,
+  skill: 1,
+  concept: 2,
+  practice: 2,
+  platform: 3,
+  tool: 3,
+  resource: 3,
+  outcome: 4,
+  project: 4
+};
 
 /** Roots are grouped by domain so unrelated branches never interleave. */
 function compareRoots(left: LayoutInput, right: LayoutInput): number {

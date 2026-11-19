@@ -49,9 +49,13 @@ test('the same skill returned twice never inflates the score twice', () => {
   assert.deepEqual(result.skills[0]?.aliases, ['Real Time OS']);
 });
 
-test('unusable model output is rejected instead of producing an empty tree', () => {
-  assert.throws(() => normalizeSkillExtraction({ summary: 'x', skills: [] }), /no skills/i);
+test('a valid zero-skill answer is accepted; malformed answers are rejected', () => {
+  // V0.6: a reading note may contain knowledge but no scorable ability.
+  const empty = normalizeSkillExtraction({ summary: '读书笔记', skills: [] });
+  assert.equal(empty.skills.length, 0);
+  assert.equal(empty.summary, '读书笔记');
   assert.throws(() => normalizeSkillExtraction({ skills: [{ name: '  ' }] }), /no skill/i);
+  assert.throws(() => normalizeSkillExtraction({ summary: 'x' }), /skills array/i);
   assert.throws(() => normalizeSkillExtraction('nope'), /not a JSON object/i);
 });
 

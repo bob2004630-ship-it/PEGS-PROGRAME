@@ -28,6 +28,7 @@ import {
 } from '../shared/growth-insight.js';
 import { GROWTH_SKILL_KEYS } from '../shared/growth-analysis.js';
 import type { SkillKey } from '../shared/types.js';
+import { syncGrowthInsights } from './pegs-sync.js';
 
 export const GROWTH_INSIGHT_STORE_VERSION = GROWTH_INSIGHT_SCHEMA_VERSION;
 export type GrowthInsightStorageStatus = 'ok' | 'empty' | 'corrupt' | 'unavailable';
@@ -133,7 +134,7 @@ function sufficiency(value: unknown): GrowthDataSufficiency {
   return value === 'insufficient' || value === 'limited' || value === 'sufficient' ? value : 'insufficient';
 }
 
-function sanitizeInsightRecord(value: unknown): GrowthInsightRecord | null {
+export function sanitizeInsightRecord(value: unknown): GrowthInsightRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   const id = text(raw.id, 64);
@@ -282,6 +283,7 @@ export class LocalGrowthInsightRepository {
     } catch {
       throw new Error('Browser storage is full; delete older insights or export a backup.');
     }
+    syncGrowthInsights(insights);
   }
 
   private quarantine(target: Storage, raw: string): void {

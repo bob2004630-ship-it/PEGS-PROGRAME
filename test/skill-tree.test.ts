@@ -4,10 +4,13 @@ import {
   applyExtraction,
   createEmptyTree,
   deleteNode,
+  isAbilityNode,
   mergeNodes,
   nodePath,
+  reclassifyFromKnowledge,
   setManualScore,
   skillNodeId,
+  skillNodeKind,
   treeStats,
   type SkillExtraction
 } from '../shared/skill-tree.js';
@@ -28,6 +31,81 @@ const extraction: SkillExtraction = {
     { name: 'RTOS', aliases: [], domain: 'Embedded', parentPath: ['Software', 'Embedded'], score: 60, reason: 'States the skill is known.' }
   ]
 };
+
+test('tools, platforms and projects never enter the ability average', () => {
+  const mixed: SkillExtraction = {
+    summary: 'SPI session',
+    rubricVersion: SKILL_RUBRIC_VERSION,
+    skills: [
+      { name: 'SPI 驱动开发', aliases: [], domain: 'Embedded', parentPath: ['Embedded'], score: 85, reason: 'Finished driver.' },
+      { name: 'STM32F407', aliases: [], domain: 'Embedded', parentPath: ['Embedded'], score: 85, reason: 'Used the board.', kind: 'platform' },
+      { name: '智能车项目', aliases: [], domain: 'Embedded', parentPath: ['Embedded'], score: 95, reason: 'Delivered.', kind: 'project' }
+    ]
+  };
+  const built = applyExtraction(createEmptyTree(), mixed, { sourceId: 'r1' }).tree;
+  const stats = treeStats(built);
+  assert.equal(stats.scored, 1, 'only the ability node is counted');
+  assert.equal(stats.average, 85);
+  assert.equal(isAbilityNode(built.nodes.find(node => node.name === 'STM32F407')!), false);
+  assert.equal(skillNodeKind(built.nodes.find(node => node.name === 'STM32F407')!), 'platform');
+});
+
+test('a placeholder that later receives evidence becomes a scored ability', () => {
+  const built = applyExtraction(createEmptyTree(), extraction, { sourceId: 'r1' }).tree;
+  const rtos = built.nodes.find(node => node.name === 'RTOS');
+  assert.ok(rtos);
+  assert.equal(rtos.placeholder, false);
+  assert.equal(skillNodeKind(rtos), 'skill');
+  assert.equal(treeStats(built).scored, 2);
+});
+
+test('knowledge reclassifies a scored concept without losing its score or id', () => {
+  const withConcept: SkillExtraction = {
+    summary: 'SPI',
+    rubricVersion: SKILL_RUBRIC_VERSION,
+    skills: [
+      { name: 'SPI 驱动开发', aliases: [], domain: 'Embedded', parentPath: ['Embedded'], score: 85, reason: 'Driver shipped.' },
+      { name: 'CPOL', aliases: [], domain: 'Embedded', parentPath: ['Embedded'], score: 60, reason: 'Read the timing docs.' }
+    ]
+  };
+  const built = applyExtraction(createEmptyTree(), withConcept, { sourceId: 'r1' }).tree;
+  const at = '2026-11-18T00:00:00.000Z';
+  const knowledge = {
+    version: 1,
+    updatedAt: at,
+    entities: [
+      {
+        id: 'ke_cpol',
+        name: 'CPOL',
+        aliases: ['Clock Polarity'],
+        type: 'concept' as const,
+        domain: 'Embedded',
+        definition: '',
+        parentId: null,
+        relatedEntityIds: [],
+        sourceRecordIds: ['r1'],
+        abilityNodeIds: [],
+        origin: 'ai' as const,
+        extractionVersion: 1,
+        createdAt: at,
+        updatedAt: at
+      }
+    ],
+    relations: []
+  };
+  const original = built.nodes.find(node => node.name === 'CPOL');
+  const result = reclassifyFromKnowledge(built, knowledge, at);
+  assert.equal(result.changes.length, 1);
+  const cpol = result.tree.nodes.find(node => node.name === 'CPOL');
+  assert.ok(cpol && original);
+  assert.equal(cpol.kind, 'concept');
+  assert.equal(cpol.id, original.id, 'the id is preserved');
+  assert.equal(cpol.score, 60, 'the score is preserved');
+  assert.deepEqual(cpol.sources, original.sources);
+  assert.equal(result.tree.nodes.find(node => node.name === 'SPI 驱动开发')?.kind, 'skill');
+  assert.ok(result.tree.events.some(item => item.kind === 'reclassified'));
+  assert.equal(treeStats(result.tree).scored, 1, 'the concept leaves the ability average');
+});
 
 test('extraction creates scored skills and dim structural ancestors', () => {
   const result = applyExtraction(createEmptyTree(), extraction, { sourceId: 'r1', at: '2026-11-17T10:00:00.000Z' });

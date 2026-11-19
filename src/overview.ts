@@ -9,6 +9,7 @@
 import { getLocale, type Locale } from './i18n.js';
 import { SKILL_RUBRIC_VERSION, averageScore, rubricLabel, type SkillScore } from '../shared/skill-rubric.js';
 import type { SkillTree } from '../shared/skill-tree.js';
+import { isAbilityNode } from '../shared/skill-tree.js';
 import { LocalSkillTreeRepository } from './skill-tree-store.js';
 import { LocalGrowthRepository } from './growth-store.js';
 
@@ -156,11 +157,12 @@ class OverviewView {
   private async refresh(): Promise<void> {
     const [treeResult, records] = await Promise.all([this.treeRepository.loadTree(), this.growthRepository.load()]);
     const tree: SkillTree = treeResult.tree;
-    const scored = tree.nodes.filter(node => node.score !== null);
+    // V0.6: tools, platforms and projects are context, not abilities.
+    const scored = tree.nodes.filter(isAbilityNode);
     const top = [...scored].sort((left, right) => (right.score ?? 0) - (left.score ?? 0))[0];
     this.stats = {
       skills: scored.length,
-      average: averageScore(tree.nodes.map(node => node.score)),
+      average: averageScore(scored.map(node => node.score)),
       records: records.records.length,
       domains: new Set(scored.map(node => node.domain).filter(Boolean)).size,
       top: top && top.score !== null ? { name: top.name, score: top.score } : null

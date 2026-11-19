@@ -22,6 +22,7 @@ import {
   applyExtraction,
   createEmptyTree,
   deleteNode,
+  isAbilityNode,
   mergeNodes,
   nodeChildren,
   nodePath,
@@ -36,18 +37,16 @@ import {
 } from '../shared/skill-tree.js';
 import {
   LocalSkillTreeRepository,
-  SKILL_REPORT_MAX_CHARS,
   type SkillReport,
-  type SkillReportKind,
-  type SkillReportStatus
+  type SkillReportKind
 } from './skill-tree-store.js';
 
 const copyEn = {
   entry: 'SKILL TREE',
   eyebrow: 'SKILL ARCHIVE / REPORTS AND CORRECTIONS',
-  title: 'Reports, scores and history.',
+  title: 'Reports, scores and history',
   intro:
-    'Submit capability reports and correct scores here. The map above is the same data drawn as a tree — this archive keeps every report, alias and score change.',
+    'Submit capability reports and correct scores here. Only ability nodes and their categories are drawn: tools, platforms, books and plain concepts live in the knowledge system and never enter the ability average.',
   statSkills: 'SKILLS',
   statAverage: 'AVG SCORE',
   statDomains: 'DOMAINS',
@@ -55,7 +54,7 @@ const copyEn = {
   undo: 'UNDO',
   undoTitle: 'Undo the last tree change',
   export: 'EXPORT JSON',
-  addReport: 'ADD REPORT',
+  addReport: 'LOG A RECORD',
   recheck: 'RECHECK',
   statusChecking: 'Checking AI…',
   statusOn: '{model} · {source}',
@@ -66,9 +65,9 @@ const copyEn = {
   sourceDefault: 'local Ollama',
   search: 'Filter skills, aliases or domains',
   rubricLegend: 'RUBRIC',
-  emptyTitle: 'No skills yet.',
-  emptyBody: 'Add a capability report below, or press SKILLS on any growth record. The first submission creates the tree.',
-  detailEmptyTitle: 'Select a skill.',
+  emptyTitle: 'No skills yet',
+  emptyBody: 'Save a growth record or paste an AI capability report in the growth log above, then press SKILLS on it. The first submission creates the tree.',
+  detailEmptyTitle: 'Select a skill',
   detailEmptyBody: 'Every node keeps its score, its source reports and the full history of score changes.',
   detailPath: 'PATH',
   detailAliases: 'ALIASES',
@@ -123,6 +122,8 @@ const copyEn = {
   linkedRecord: 'from a growth record',
   toastAnalyzed: 'Skills extracted · {created} new, {updated} updated',
   toastNothingNew: 'Report analysed · no new skill, existing scores kept',
+  toastNoSkills: 'No scored ability here — knowledge only, ability tree unchanged',
+  noticeNoSkills: 'This record contains knowledge but no ability evidence, so no score was created. It was saved as an analysed report.',
   toastUndo: 'Last tree change undone',
   toastMerged: 'Nodes merged',
   toastDeleted: 'Node deleted',
@@ -156,8 +157,8 @@ type CopyKey = keyof typeof copyEn;
 const copyZh: Record<CopyKey, string> = {
   entry: '技能树',
   eyebrow: '技能档案 / 报告与评分修正',
-  title: '报告、评分与历史。',
-  intro: '在这里提交能力报告、修正评分。上方技能树与这里是同一份数据；档案保留每份报告、别名和评分变化。',
+  title: '报告、评分与历史',
+  intro: '这里提交能力报告、修正评分。只显示能力节点及其分类结构；工具、平台、书籍和普通概念在「知识体系」中查看，不参与能力平均分。',
   statSkills: '技能数',
   statAverage: '平均分',
   statDomains: '领域',
@@ -165,7 +166,7 @@ const copyZh: Record<CopyKey, string> = {
   undo: '撤销',
   undoTitle: '撤销上一次技能树变更',
   export: '导出 JSON',
-  addReport: '添加报告',
+  addReport: '记录成长',
   recheck: '重新检测',
   statusChecking: '正在检测 AI…',
   statusOn: '{model} · {source}',
@@ -176,9 +177,9 @@ const copyZh: Record<CopyKey, string> = {
   sourceDefault: '本地 Ollama',
   search: '搜索技能、别名或领域',
   rubricLegend: '评分标准',
-  emptyTitle: '还没有任何技能。',
-  emptyBody: '在下方添加一份能力报告，或在任意成长记录上点「技能」。第一次提交就会生成技能树。',
-  detailEmptyTitle: '选择一个技能。',
+  emptyTitle: '还没有任何技能',
+  emptyBody: '先在上方成长记录里写一条学习记录或粘贴 AI 能力报告，再点该记录的「技能」。第一次提交就会生成技能树。',
+  detailEmptyTitle: '选择一个技能',
   detailEmptyBody: '每个节点都保留评分、来源报告和完整的评分变化历史。',
   detailPath: '层级路径',
   detailAliases: '别名',
@@ -233,6 +234,8 @@ const copyZh: Record<CopyKey, string> = {
   linkedRecord: '来自成长记录',
   toastAnalyzed: '技能已提取 · 新增 {created} 个，更新 {updated} 个',
   toastNothingNew: '分析完成 · 没有新技能，已有评分保持不变',
+  toastNoSkills: '这条记录只有知识、没有能力依据，本次未生成任何评分',
+  noticeNoSkills: '这条记录包含知识，但没有可评分的能力证据，因此没有创建评分节点；分析结果已保存。',
   toastUndo: '已撤销上一次变更',
   toastMerged: '节点已合并',
   toastDeleted: '节点已删除',
@@ -285,12 +288,6 @@ const historyLabels: Record<SkillScoreEvent['kind'], CopyKey> = {
   reclassified: 'historyReclassified'
 };
 
-const reportStatusLabels: Record<SkillReportStatus, CopyKey> = {
-  pending: 'reportPending',
-  analyzed: 'reportAnalyzed',
-  failed: 'reportFailed'
-};
-
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, content?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -338,15 +335,6 @@ interface SkillTreeRefs {
   empty: HTMLElement;
   detail: HTMLElement;
   notice: HTMLElement;
-  form: HTMLFormElement;
-  kind: HTMLSelectElement;
-  title: HTMLInputElement;
-  content: HTMLTextAreaElement;
-  counter: HTMLElement;
-  file: HTMLInputElement;
-  submit: HTMLButtonElement;
-  reportList: HTMLElement;
-  reportEmpty: HTMLElement;
 }
 
 class SkillTreeView {
@@ -438,69 +426,13 @@ class SkillTreeView {
     detail.id = 'skillDetail';
     board.append(panel, detail);
 
-    const reports = element('div', 'skilltree-reports');
-    const form = element('form', 'st-report-form');
-    form.id = 'skillReportForm';
-    form.noValidate = true;
-    const formHead = element('div', 'st-report-head');
-    const formTitle = element('h3');
-    formTitle.dataset.st = 'reportTitle';
-    const kind = element('select', 'st-report-kind');
-    kind.name = 'kind';
-    for (const value of ['ai-report', 'text-report', 'markdown'] as SkillReportKind[]) {
-      const option = element('option', undefined, reportKindLabels[getLocale()][value]);
-      option.value = value;
-      kind.append(option);
-    }
-    formHead.append(formTitle, kind);
-
-    const formIntro = element('p', 'st-report-intro');
-    formIntro.dataset.st = 'reportIntro';
-
-    const titleInput = element('input', 'st-report-name');
-    titleInput.type = 'text';
-    titleInput.maxLength = 80;
-
-    const content = element('textarea', 'st-report-content');
-    content.rows = 7;
-    content.maxLength = SKILL_REPORT_MAX_CHARS;
-
-    const tools = element('div', 'st-report-tools');
-    const file = element('input');
-    file.type = 'file';
-    file.accept = '.md,.markdown,.txt,text/plain';
-    file.hidden = true;
-    file.id = 'skillReportFile';
-    const fileLabel = element('label', 'st-ghost st-file', text('chooseFile'));
-    fileLabel.htmlFor = 'skillReportFile';
-    const counter = element('span', 'st-counter', `0 / ${SKILL_REPORT_MAX_CHARS}`);
-    tools.append(file, fileLabel, counter);
-
-    const foot = element('div', 'st-report-foot');
-    const submit = element('button', 'st-submit');
-    submit.type = 'submit';
-    submit.dataset.st = 'submit';
-    foot.append(submit);
-
-    const note = element('p', 'st-report-note');
-    note.dataset.st = 'reportNote';
-
-    form.append(formHead, formIntro, titleInput, content, tools, foot, note);
-
-    const reportListWrap = element('div', 'st-report-list-wrap');
-    const reportListTitle = element('h3');
-    reportListTitle.dataset.st = 'reportsTitle';
-    const reportList = element('div', 'st-report-list');
-    const reportEmpty = element('p', 'st-report-empty');
-    reportEmpty.dataset.st = 'reportsEmpty';
-    reportListWrap.append(reportListTitle, reportEmpty, reportList);
-    reports.append(form, reportListWrap);
-
     const notice = element('p', 'skilltree-notice');
     notice.setAttribute('role', 'status');
     notice.hidden = true;
 
-    section.replaceChildren(head, stats, actions, board, reports, notice);
+    // V0.6.2: capability reports are submitted in the growth log. This section
+    // only scores abilities and shows the report sources already on file.
+    section.replaceChildren(head, stats, actions, board, notice);
 
     return {
       section,
@@ -514,16 +446,7 @@ class SkillTreeView {
       list,
       empty,
       detail,
-      notice,
-      form,
-      kind,
-      title: titleInput,
-      content,
-      counter,
-      file,
-      submit,
-      reportList,
-      reportEmpty
+      notice
     };
   }
 
@@ -541,12 +464,6 @@ class SkillTreeView {
   }
 
   private bind(): void {
-    this.refs.form.addEventListener('submit', event => {
-      event.preventDefault();
-      void this.submitReport();
-    });
-    this.refs.content.addEventListener('input', () => this.updateCounter());
-    this.refs.file.addEventListener('change', () => void this.importFile());
     this.refs.search.addEventListener('input', () => {
       this.search = this.refs.search.value;
       this.renderTree();
@@ -554,8 +471,8 @@ class SkillTreeView {
     this.refs.undo.addEventListener('click', () => void this.undo());
     this.refs.exportButton.addEventListener('click', () => void this.exportTree());
     this.refs.addReport.addEventListener('click', () => {
-      this.refs.form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.refs.content.focus({ preventScroll: true });
+      document.getElementById('growth')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.querySelector<HTMLTextAreaElement>('#growthContent')?.focus({ preventScroll: true });
     });
     this.refs.recheck.addEventListener('click', () => void this.loadConfig());
     this.refs.list.addEventListener('click', event => void this.handleTreeClick(event));
@@ -576,10 +493,6 @@ class SkillTreeView {
       });
     });
     document.addEventListener('devtree:localechange', () => {
-      for (const option of Array.from(this.refs.kind.options)) {
-        const value = option.value as SkillReportKind;
-        if (reportKindLabels[getLocale()][value]) option.textContent = reportKindLabels[getLocale()][value];
-      }
       this.applyCopy();
       this.render();
     });
@@ -596,10 +509,7 @@ class SkillTreeView {
       if (key && key in dictionary) node.textContent = dictionary[key];
     });
     this.refs.search.placeholder = dictionary.search;
-    this.refs.title.placeholder = dictionary.reportNamePlaceholder;
-    this.refs.content.placeholder = dictionary.reportPlaceholder;
     this.refs.undo.title = dictionary.undoTitle;
-    this.updateCounter();
   }
 
   /* ------------------------------- data ------------------------------- */
@@ -645,7 +555,6 @@ class SkillTreeView {
     this.renderStats();
     this.renderTree();
     this.renderDetail();
-    this.renderReports();
     this.renderNotice();
     document.dispatchEvent(new CustomEvent('pegs:skilltree-changed'));
   }
@@ -691,10 +600,6 @@ class SkillTreeView {
     this.refs.notice.dataset.tone = this.notice ? 'error' : this.busy ? 'busy' : 'warn';
   }
 
-  private updateCounter(): void {
-    this.refs.counter.textContent = fill(text('charCount'), { count: this.refs.content.value.length, max: SKILL_REPORT_MAX_CHARS });
-  }
-
   /* ------------------------------- tree ------------------------------- */
 
   private visibleSet(): Set<string> | null {
@@ -718,11 +623,18 @@ class SkillTreeView {
     return [...nodes].sort((left, right) => (right.score ?? -1) - (left.score ?? -1) || left.name.localeCompare(right.name));
   }
 
+  /** V0.6: a tool, platform, resource or concept is context, not an ability. */
+  private isAbilityBranch(node: SkillTreeNode): boolean {
+    return node.score === null || isAbilityNode(node);
+  }
+
   private renderTree(): void {
     const visible = this.visibleSet();
-    const roots = this.sortNodes(nodeChildren(this.tree, null)).filter(node => !visible || visible.has(node.id));
+    const roots = this.sortNodes(nodeChildren(this.tree, null))
+      .filter(node => this.isAbilityBranch(node))
+      .filter(node => !visible || visible.has(node.id));
     this.refs.list.replaceChildren(...roots.map(node => this.nodeTree(this.tree, node, visible)));
-    const isEmpty = this.tree.nodes.length === 0;
+    const isEmpty = this.tree.nodes.length === 0 || roots.length === 0;
     this.refs.list.hidden = isEmpty;
     this.refs.empty.hidden = !isEmpty;
   }
@@ -735,7 +647,9 @@ class SkillTreeView {
     if (badge) item.dataset.new = 'true';
 
     const row = element('div', 'st-row');
-    const children = this.sortNodes(nodeChildren(tree, node.id)).filter(child => !visible || visible.has(child.id));
+    const children = this.sortNodes(nodeChildren(tree, node.id))
+      .filter(child => this.isAbilityBranch(child))
+      .filter(child => !visible || visible.has(child.id));
     if (children.length > 0) {
       const caret = element('button', 'st-caret', this.collapsed.has(node.id) && !this.search ? '▸' : '▾');
       caret.type = 'button';
@@ -1028,90 +942,20 @@ class SkillTreeView {
 
   /* ------------------------------- reports ------------------------------- */
 
-  private renderReports(): void {
-    this.refs.reportEmpty.hidden = this.reports.length > 0;
-    this.refs.reportList.replaceChildren(...this.reports.slice(0, 12).map(report => this.reportCard(report)));
-    this.refs.submit.disabled = this.busy;
-    this.refs.submit.textContent = this.busy ? text('submitting') : text('submit');
-    this.refs.reportEmpty.textContent = text('reportsEmpty');
-  }
-
-  private reportCard(report: SkillReport): HTMLElement {
-    const item = element('details', 'st-report');
-    item.dataset.status = report.status;
-    const summary = element('summary');
-    const top = element('div', 'st-report-line');
-    top.append(element('span', 'st-report-kind', reportKindLabels[getLocale()][report.kind]));
-    const status = element('span', 'st-report-status', text(reportStatusLabels[report.status]));
-    status.dataset.status = report.status;
-    top.append(status);
-    const title = element('b', undefined, report.title);
-    const meta = element('small');
-    const parts = [formatStamp(report.createdAt)];
-    if (report.model) parts.push(report.model);
-    if (typeof report.skillCount === 'number') parts.push(fill(text('reportSkills'), { count: report.skillCount }));
-    if (typeof report.createdNodes === 'number' || typeof report.updatedNodes === 'number') {
-      parts.push(fill(text('reportDelta'), { created: report.createdNodes ?? 0, updated: report.updatedNodes ?? 0 }));
-    }
-    if (report.sourceRef) parts.push(text('linkedRecord'));
-    meta.textContent = parts.join(' · ');
-    summary.append(top, title, meta);
-
-    const body = element('div', 'st-report-body');
-    if (report.status === 'failed' && report.error) body.append(element('p', 'st-report-error', report.error));
-    if (report.summary) body.append(element('p', 'st-report-summary', report.summary));
-    const raw = element('pre', 'st-report-raw', report.content);
-    body.append(raw);
-    item.append(summary, body);
-    return item;
-  }
-
-  private async importFile(): Promise<void> {
-    const file = this.refs.file.files?.[0];
-    if (!file) return;
-    if (file.size > 400_000) {
-      this.notice = text('errorTooLong');
-      this.renderNotice();
-      return;
-    }
-    const content = await file.text();
-    this.refs.content.value = content.slice(0, SKILL_REPORT_MAX_CHARS);
-    this.refs.kind.value = 'markdown';
-    if (!this.refs.title.value) this.refs.title.value = file.name.replace(/\.[^.]+$/, '').slice(0, 80);
-    this.updateCounter();
-    this.refs.content.focus();
-  }
-
-  private async submitReport(): Promise<void> {
-    const content = this.refs.content.value.trim();
-    if (!content) {
-      this.notice = text('errorInput');
-      this.renderNotice();
-      this.refs.content.focus();
-      return;
-    }
-    if (content.length > SKILL_REPORT_MAX_CHARS) {
-      this.notice = text('errorTooLong');
-      this.renderNotice();
-      return;
-    }
-    const kind = this.refs.kind.value as SkillReportKind;
-    const title = this.refs.title.value.trim() || content.split(/\r?\n/)[0]?.slice(0, 60) || reportKindLabels[getLocale()][kind];
-    this.refs.content.value = '';
-    this.refs.title.value = '';
-    this.updateCounter();
-    await this.extract({ kind, title, content });
-  }
-
   private async extract(input: { kind: SkillReportKind; title: string; content: string; sourceRef?: string }): Promise<void> {
     if (this.busy) return;
     await this.ready;
+    // One report per source record: re-analysing the same record updates that
+    // report instead of piling up duplicate sources and duplicate score evidence.
+    const existing = input.sourceRef
+      ? this.reports.find(item => item.sourceRef === input.sourceRef && item.kind === input.kind)
+      : undefined;
     const report: SkillReport = {
-      id: newReportId(),
+      id: existing?.id ?? newReportId(),
       kind: input.kind,
       title: input.title.slice(0, 120),
       content: input.content,
-      createdAt: new Date().toISOString(),
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
       status: 'pending',
       sourceRef: input.sourceRef,
       rubricVersion: SKILL_RUBRIC_VERSION
@@ -1132,8 +976,27 @@ class SkillTreeView {
       const data = (await response.json().catch(() => null)) as (Partial<SkillExtractionApiResponse> & { error?: string; code?: string }) | null;
       if (!response.ok) throw new SkillApiError(data?.code || 'ai_request_failed', data?.error);
       const extraction = data?.extraction;
-      if (!extraction || !Array.isArray(extraction.skills) || extraction.skills.length === 0) {
+      if (!extraction || !Array.isArray(extraction.skills)) {
         throw new SkillApiError('ai_invalid_response');
+      }
+      // V0.6: the model may legitimately find no scored ability (a reading note,
+      // a concept learned without practice). Store the analysis, change no score.
+      if (extraction.skills.length === 0) {
+        this.reports = await this.repository.upsertReport({
+          ...report,
+          status: 'analyzed',
+          model: data?.model,
+          provider: data?.provider,
+          analyzedAt: data?.analyzedAt,
+          skillCount: 0,
+          createdNodes: 0,
+          updatedNodes: 0,
+          rubricVersion: extraction.rubricVersion ?? SKILL_RUBRIC_VERSION,
+          summary: extraction.summary
+        });
+        this.notice = text('noticeNoSkills');
+        this.dispatchToast(text('toastNoSkills'));
+        return;
       }
 
       await this.repository.pushSnapshot(this.tree, `${report.title}`);

@@ -5,7 +5,10 @@ import { initGrowthInsight } from './growth-insight.js';
 import { initGrowthAnalysis } from './growth-ai.js';
 import { initSkillTree } from './skill-tree.js';
 import { initSkillMap } from './skill-map.js';
+import { initKnowledge } from './knowledge.js';
 import { initOverview } from './overview.js';
+import { getSyncStatus, hydratePegsFromServer, retryPendingSync, subscribeSyncStatus } from './pegs-sync.js';
+import type { PegsSyncStatus } from '../shared/sync-status.js';
 
 type UiSkill = Omit<Skill, 'score' | 'repositoryCount' | 'evidenceScore'> & { score?: number; repositoryCount?: number; evidenceScore?: number };
 const skillKeys: SkillKey[] = ['python', 'fastapi', 'api', 'llm', 'testing', 'database', 'rag', 'agents', 'evaluation'];
@@ -108,13 +111,91 @@ document.querySelectorAll<HTMLButtonElement>('.skill-node').forEach(node=>node.a
 
 // PEGS · Growth Records (V0.1) — independent module, wired after the existing UI.
 document.addEventListener('pegs:toast', event => showToast((event as CustomEvent<string>).detail));
-initGrowthRecords();
-// V0.2.1: cross-record insight is the primary AI surface, so it mounts above the
-// single-record evidence layer, which stays available as a secondary detail.
-initGrowthInsight();
-initGrowthAnalysis();
-// V0.3: the auto-growing personal skill tree, fed by reports and records.
-initSkillTree();
-// V0.4: the original skill-graph component now renders live personal data.
-initSkillMap();
-initOverview();
+document.addEventListener('pegs:sync-error', event => console.warn('[PEGS] local sync failed:', (event as CustomEvent<string>).detail));
+
+// V0.6.1: one small badge. Normal saves fade out; a failed or conflicting save
+// stays on screen and retries when clicked.
+const syncBadge = document.querySelector<HTMLButtonElement>('#syncState');
+const syncBadgeLabel = document.querySelector<HTMLElement>('#syncStateLabel');
+let syncBadgeTimer: ReturnType<typeof setTimeout> | undefined;
+let latestSync: PegsSyncStatus | undefined;
+
+function syncCopy(state: PegsSyncStatus['state']): MessageKey {
+  if (state === 'local') return 'sync.local';
+  if (state === 'syncing') return 'sync.syncing';
+  if (state === 'error') return 'sync.error';
+  if (state === 'conflict') return 'sync.conflict';
+  return 'sync.synced';
+}
+
+function renderSyncBadge(status: PegsSyncStatus): void {
+  latestSync = status;
+  if (!syncBadge || !syncBadgeLabel) return;
+  const problem = status.state === 'error' || status.state === 'conflict';
+  syncBadge.dataset.state = status.state;
+  syncBadgeLabel.textContent = t(syncCopy(status.state));
+  syncBadge.title = status.detail || t('sync.retry');
+  syncBadge.hidden = false;
+  syncBadge.disabled = !problem;
+  if (syncBadgeTimer) clearTimeout(syncBadgeTimer);
+  if (!problem) {
+    syncBadgeTimer = setTimeout(() => {
+      if (syncBadge) syncBadge.hidden = true;
+    }, 2600);
+  }
+}
+
+subscribeSyncStatus(renderSyncBadge);
+renderSyncBadge(getSyncStatus());
+syncBadge?.addEventListener('click', () => {
+  if (latestSync && (latestSync.state === 'error' || latestSync.state === 'conflict')) retryPendingSync();
+});
+document.addEventListener('devtree:localechange', () => {
+  if (latestSync) renderSyncBadge(latestSync);
+});
+
+// V0.6 fix: in-page navigation must always scroll, including when the hash is
+// unchanged (clicking "growth log" twice used to do nothing at all).
+function scrollToAnchor(hash: string): void {
+  const id = decodeURIComponent(hash.replace(/^#/, ''));
+  if (!id) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const target = document.getElementById(id);
+  if (!target) return;
+  requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+window.addEventListener('hashchange', () => scrollToAnchor(location.hash));
+document.addEventListener('click', event => {
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+  if (!link) return;
+  const href = link.getAttribute('href') ?? '';
+  if (href.length < 2 || !document.getElementById(href.slice(1))) return;
+  event.preventDefault();
+  if (location.hash !== href) history.replaceState(null, '', href);
+  scrollToAnchor(href);
+});
+if (location.hash) window.setTimeout(() => scrollToAnchor(location.hash), 60);
+// V0.5: the local server owns the durable copy. Hydrate localStorage from it
+// (importing this browser's existing data once, when the server is still empty)
+// before any module mounts, so every screen reads the same history.
+void (async () => {
+  const hydration = await hydratePegsFromServer();
+  if (hydration.mode === 'unavailable') {
+    console.warn('[PEGS] local file store unavailable; using browser storage only.', hydration.error);
+  }
+  initGrowthRecords();
+  // V0.2.1: cross-record insight is the primary AI surface, so it mounts above the
+  // single-record evidence layer, which stays available as a secondary detail.
+  initGrowthInsight();
+  initGrowthAnalysis();
+  // V0.6: the knowledge system reads its own graph; the skill tree below stays the
+  // only place where abilities are scored.
+  initKnowledge();
+  // V0.3: the auto-growing personal skill tree, fed by reports and records.
+  initSkillTree();
+  // V0.4: the original skill-graph component now renders live personal data.
+  initSkillMap();
+  initOverview();
+})();

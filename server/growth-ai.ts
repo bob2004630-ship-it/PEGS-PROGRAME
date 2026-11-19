@@ -55,6 +55,13 @@ const DEFAULT_TIMEOUT_MS = 90_000;
 const MAX_TIMEOUT_MS = 180_000;
 const MIN_TIMEOUT_MS = 5_000;
 
+/**
+ * One model call reads at most this many characters. A long AI report is split
+ * on paragraph/sentence boundaries and merged; the stored record is never cut.
+ */
+export const GROWTH_ANALYSIS_CHUNK_CHARS = 6_000;
+export const GROWTH_ANALYSIS_MAX_CHUNKS = 6;
+
 export interface GrowthAiRuntimeSettings {
   provider: AiProvider;
   baseUrl: string;
@@ -328,16 +335,93 @@ function normalizeFinding(value: unknown, index: number, content: string): Growt
 }
 
 /**
+ * Paragraph/sentence-aware split so a 20k report is read in full instead of being
+ * truncated at a fixed limit. Returns one element when the text already fits.
+ */
+export function splitAnalysisChunks(
+  text: string,
+  maxChars = GROWTH_ANALYSIS_CHUNK_CHARS,
+  maxChunks = GROWTH_ANALYSIS_MAX_CHUNKS
+): string[] {
+  const normalized = text.trim();
+  if (!normalized) return [];
+  if (normalized.length <= maxChars) return [normalized];
+
+  const paragraphs = normalized.split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let current = '';
+  const push = (value: string): void => {
+    const trimmed = value.trim();
+    if (!trimmed || chunks.length >= maxChunks) return;
+    chunks.push(trimmed);
+  };
+
+  for (const paragraph of paragraphs) {
+    if (paragraph.length > maxChars) {
+      if (current) {
+        push(current);
+        current = '';
+      }
+      const sentences = paragraph.split(/(?<=[。！？.!?])\s*/);
+      let buffer = '';
+      for (const sentence of sentences) {
+        if (sentence.length > maxChars) {
+          if (buffer) {
+            push(buffer);
+            buffer = '';
+          }
+          for (let index = 0; index < sentence.length && chunks.length < maxChunks; index += maxChars) {
+            push(sentence.slice(index, index + maxChars));
+          }
+          continue;
+        }
+        if (buffer.length + sentence.length > maxChars && buffer) {
+          push(buffer);
+          buffer = '';
+        }
+        buffer += sentence;
+      }
+      if (buffer) push(buffer);
+      continue;
+    }
+    if (current.length + paragraph.length + 2 > maxChars && current) {
+      push(current);
+      current = '';
+    }
+    current = current ? `${current}\n\n${paragraph}` : paragraph;
+  }
+  if (current) push(current);
+  return chunks;
+}
+
+/**
  * Validates and trims whatever the model produced. Throws GrowthAiError when the
  * payload cannot be trusted, so the caller never stores a half-parsed analysis.
+ * `allowEmpty` is used by chunked extraction: one quiet paragraph must not abort
+ * the whole report.
  */
-export function normalizeAnalysisPayload(raw: unknown, content: string, meta: { model: string; provider: string }): GrowthAnalysisPayload {
+export function normalizeAnalysisPayload(
+  raw: unknown,
+  content: string,
+  meta: { model: string; provider: string },
+  options: { allowEmpty?: boolean } = {}
+): GrowthAnalysisPayload {
   if (typeof raw !== 'object' || raw === null) {
     throw new GrowthAiError('ai_invalid_response', 'The model response was not a JSON object.');
   }
   const body = raw as Record<string, unknown>;
   const rawFindings = body.findings ?? body.skills ?? body.skillFindings;
   if (!Array.isArray(rawFindings) || rawFindings.length === 0) {
+    if (options.allowEmpty) {
+      return {
+        summary: cleanText(body.summary ?? body.overview, 400),
+        findings: [],
+        model: meta.model,
+        provider: meta.provider,
+        analyzedAt: new Date().toISOString(),
+        resultVersion: GROWTH_ANALYSIS_RESULT_VERSION
+      };
+    }
     throw new GrowthAiError('ai_invalid_response', 'The model returned no skill findings.');
   }
 
@@ -347,7 +431,7 @@ export function normalizeAnalysisPayload(raw: unknown, content: string, meta: { 
     if (finding) findings.push(finding);
     if (findings.length >= GROWTH_ANALYSIS_MAX_FINDINGS) break;
   }
-  if (findings.length === 0) {
+  if (findings.length === 0 && !options.allowEmpty) {
     throw new GrowthAiError('ai_invalid_response', 'No finding contained a usable skill name.');
   }
 
@@ -446,9 +530,56 @@ export async function analyzeGrowthRecord(
   config: GrowthAiConfig
 ): Promise<{ analysis: GrowthAnalysisPayload; latencyMs: number }> {
   const startedAt = Date.now();
-  const text = await callModel(config, buildPrompt(input.content, input.category), RESPONSE_SCHEMA, 0.2);
-  const parsed = extractJsonObject(text);
-  const analysis = normalizeAnalysisPayload(parsed, input.content, { model: config.model, provider: config.provider });
+  const chunks = splitAnalysisChunks(input.content);
+  const meta = { model: config.model, provider: config.provider };
+  const merged: GrowthSkillFinding[] = [];
+  const seen = new Map<string, GrowthSkillFinding>();
+  let summary = '';
+
+  for (const chunk of chunks) {
+    const text = await callModel(config, buildPrompt(chunk, input.category), RESPONSE_SCHEMA, 0.2);
+    const parsed = extractJsonObject(text);
+    // A paragraph with no ability evidence is normal in a long report: keep going.
+    const payload = normalizeAnalysisPayload(parsed, chunk, meta, { allowEmpty: chunks.length > 1 });
+    if (!summary && payload.summary) summary = payload.summary;
+    for (const finding of payload.findings) {
+      // Same ability named in two chunks is one ability, even if the model
+      // guessed a different skill key for it.
+      const key = normalizeForMatch(finding.name);
+      const existing = seen.get(key);
+      if (!existing) {
+        seen.set(key, finding);
+        merged.push(finding);
+        continue;
+      }
+      // Same ability in two chunks: keep the stronger evidence, merge knowledge.
+      const rank = { weak: 0, moderate: 1, strong: 2 } as const;
+      if (rank[finding.sufficiency] > rank[existing.sufficiency]) {
+        existing.sufficiency = finding.sufficiency;
+        existing.sufficiencyNote = finding.sufficiencyNote || existing.sufficiencyNote;
+        existing.evidenceQuote = finding.evidenceQuote || existing.evidenceQuote;
+        existing.quoteVerified = finding.quoteVerified;
+      }
+      for (const point of finding.knowledgePoints) {
+        if (existing.knowledgePoints.length >= 8) break;
+        if (!existing.knowledgePoints.includes(point)) existing.knowledgePoints.push(point);
+      }
+    }
+  }
+
+  if (merged.length === 0) {
+    throw new GrowthAiError('ai_invalid_response', 'The model returned no skill findings.');
+  }
+
+  const findings = merged.slice(0, GROWTH_ANALYSIS_MAX_FINDINGS).map((finding, index) => ({ ...finding, id: `f${index + 1}` }));
+  const analysis: GrowthAnalysisPayload = {
+    summary,
+    findings,
+    model: config.model,
+    provider: config.provider,
+    analyzedAt: new Date().toISOString(),
+    resultVersion: GROWTH_ANALYSIS_RESULT_VERSION
+  };
   return { analysis, latencyMs: Date.now() - startedAt };
 }
 
@@ -462,6 +593,11 @@ export interface GrowthInsightInput {
   confirmedSkills?: ConfirmedSkill[];
   /** Summary of the last insight, used only to avoid repeating itself — never as evidence. */
   previousSummary?: string;
+  /**
+   * V0.5: `previousSummary` is the long-term memory. New records extend it and
+   * override it when they conflict, so an earlier mistake is not reinforced.
+   */
+  memoryMode?: boolean;
 }
 
 function buildInsightPrompt(input: GrowthInsightInput, sufficiency: GrowthDataSufficiency, spanDays: number): string {
@@ -478,7 +614,7 @@ function buildInsightPrompt(input: GrowthInsightInput, sufficiency: GrowthDataSu
       newest: input.records[0]?.createdAt ?? null
     },
     confirmedSkills: confirmed,
-    previousInsightGist: cleanText(input.previousSummary, 600),
+    previousInsightGist: cleanText(input.previousSummary, 1800),
     records: input.records.map(record => ({ id: record.id, createdAt: record.createdAt, category: record.category, content: record.content }))
   };
 
@@ -498,7 +634,11 @@ Hard rules:
 6. nextActions: 1 to 3 items. Each must be concrete enough to start this week and must carry a reason grounded in a specific record or in a named gap. No generic advice such as "keep learning" or "practise more".
 7. knowledgeGaps: only gaps that follow from what the records tried but did not cover. An empty array is acceptable and better than an invented gap. strengths must be supported by records too.
 8. growthSummary: 2 to 4 plain sentences describing what this period actually shows. No hype, no motivational filler. If the history is insufficient for an integrated reading, say so in the first sentence.
-9. "previousInsightGist" is an earlier summary you wrote. Use it only to avoid repeating yourself. It is NOT evidence and must never be cited, extended or treated as a fact about the user.
+9. "previousInsightGist" is earlier context, never evidence. ${
+    input.memoryMode
+      ? 'It is your long-term memory of this user: keep what the new records still support, integrate what they add, and drop anything the new records contradict. Never cite the memory as proof of a new claim.'
+      : 'Use it only to avoid repeating yourself. It must never be cited, extended or treated as a fact about the user.'
+  }
 10. Map skills to at most one DevTree node, or null when nothing fits:
 ${catalog}
 11. ${outputLanguageHint(input.records.map(record => record.content).join('\n'))}

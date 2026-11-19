@@ -5,6 +5,7 @@ import {
   GROWTH_INSIGHT_MAX_CHARS,
   assessInsightSufficiency,
   normalizeGoalText,
+  resolveInsightRecords,
   selectInsightContext,
   type InsightSourceRecord
 } from '../shared/growth-insight.js';
@@ -197,4 +198,29 @@ test('an insight run without records fails before any model call', async () => {
 
 test('the shared character budget matches the server limit', () => {
   assert.equal(GROWTH_INSIGHT_MAX_CHARS, 12000);
+});
+
+/**
+ * V0.6 regression: "saved a 5th record, pressed insight, only 4 were analysed".
+ * The in-memory list could be one render behind the server/localStorage copy, so
+ * the run must use the union of both lists, newest first.
+ */
+test('a record saved just before an insight run is never dropped', () => {
+  const staleLocal = [record('r1', 1, 'one'), record('r2', 2, 'two'), record('r3', 3, 'three'), record('r4', 4, 'four')];
+  const freshServer = [{ ...record('r5', 0, 'five — just saved') }, ...staleLocal];
+  const merged = resolveInsightRecords(staleLocal, freshServer);
+  assert.equal(merged.length, 5);
+  assert.equal(merged[0]?.id, 'r5', 'the newest record leads the list');
+  const context = selectInsightContext(merged, { now });
+  assert.equal(context.scope.recordCount, 5);
+  assert.ok(context.selected.some(item => item.id === 'r5'));
+});
+
+test('merging record lists removes duplicates and keeps the local text', () => {
+  const local = [record('r1', 1, 'edited locally')];
+  const remote = [record('r1', 1, 'older server copy'), record('r2', 2, 'server only')];
+  const merged = resolveInsightRecords(local, remote);
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find(item => item.id === 'r1')?.content, 'edited locally');
+  assert.equal(merged.find(item => item.id === 'r2')?.content, 'server only');
 });

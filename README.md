@@ -22,6 +22,40 @@ skill tree.
 - Full attribution and modification scope: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - License text: [LICENSE](LICENSE)
 
+## Local-first single-user mode (V0.5)
+
+PEGS runs for one person on one machine. The server binds only to `127.0.0.1`;
+it is not a multi-user SaaS and must not be exposed to a LAN or the public
+internet.
+
+- **Durable data:** `%USERPROFILE%\PEGS\data` on Windows (override with
+  `PEGS_DATA_DIR`). The folder sits outside this repository, so Git never sees
+  personal growth data.
+- **Files:** `state.json` holds records, analyses, the goal, insights and the
+  skill tree; `memory/summary.json` and `memory/summary.md` hold long-term AI
+  memory; `backups/` keeps rolling pre-write backups and the one-time import
+  payload.
+- **Safety:** every write is temp file → fsync → rename and is serialised; reads
+  validate the document; a corrupt file is quarantined and the newest valid
+  backup is restored.
+- **Migration:** the first run imports existing localStorage data once, backs it
+  up before writing, verifies the record counts afterwards, and never deletes
+  the original browser data.
+- **Long-term memory:** an insight is limited to 20 records, so PEGS keeps an
+  accumulated summary with record ids and timestamps. New records extend it;
+  rebuilding archives the old summary and re-reads every raw record.
+
+Run it locally:
+
+```bash
+npm install
+npm run dev
+# open http://127.0.0.1:5173
+```
+
+SQLite is intentionally not used yet. If querying needs grow, the JSON document
+can be imported into SQLite behind the same store interface.
+
 ## Product features
 
 - Interactive skill graph with verified, emerging, and undiscovered nodes
@@ -48,6 +82,10 @@ skill tree.
 - Account-level AI settings for local Ollama or OpenAI-compatible APIs, with encrypted keys and connection testing
 
 ## Quick start
+
+For PEGS V0.5, use the local commands in the section above. The Docker
+instructions below describe the legacy upstream pipeline and are not used for
+PEGS data persistence.
 
 ```bash
 cp .env.example .env

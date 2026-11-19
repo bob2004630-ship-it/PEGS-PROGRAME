@@ -27,6 +27,7 @@ import {
   type SkillTree,
   type SkillTreeNode
 } from '../shared/skill-tree.js';
+import { syncSkillReports, syncSkillSnapshots, syncSkillTree } from './pegs-sync.js';
 
 export const SKILL_TREE_STORAGE_KEY = 'pegs.skilltree.v1';
 export const SKILL_REPORTS_STORAGE_KEY = 'pegs.skill.reports.v1';
@@ -72,7 +73,18 @@ export interface SkillTreeLoadResult {
 }
 
 const EVENT_KINDS: SkillEventKind[] = ['created', 'raised', 'corrected', 'manual', 'merge', 'delete', 'reclassified'];
-const NODE_KINDS: SkillNodeKind[] = ['domain', 'skill', 'platform', 'project'];
+const NODE_KINDS: SkillNodeKind[] = [
+  'domain',
+  'skill',
+  'knowledge',
+  'concept',
+  'tool',
+  'platform',
+  'resource',
+  'practice',
+  'outcome',
+  'project'
+];
 const REPORT_KINDS: SkillReportKind[] = ['growth-record', 'ai-report', 'text-report', 'markdown'];
 const REPORT_STATUSES: SkillReportStatus[] = ['pending', 'analyzed', 'failed'];
 
@@ -305,6 +317,7 @@ export class LocalSkillTreeRepository {
     } catch {
       throw new Error('Browser storage is full; export a backup, then remove old reports.');
     }
+    syncSkillTree(tree);
   }
 
   async loadReports(): Promise<SkillReport[]> {
@@ -340,6 +353,7 @@ export class LocalSkillTreeRepository {
     } catch {
       /* reports are secondary; the tree write already surfaced quota problems */
     }
+    syncSkillReports(reports.slice(0, SKILL_REPORT_MAX_COUNT));
   }
 
   async upsertReport(report: SkillReport): Promise<SkillReport[]> {
@@ -382,6 +396,7 @@ export class LocalSkillTreeRepository {
     } catch {
       /* undo is best effort; never block the actual change */
     }
+    syncSkillSnapshots(next);
   }
 
   async popSnapshot(): Promise<SkillTreeSnapshot | null> {
@@ -395,6 +410,7 @@ export class LocalSkillTreeRepository {
     } catch {
       return null;
     }
+    syncSkillSnapshots(snapshots);
     return last;
   }
 

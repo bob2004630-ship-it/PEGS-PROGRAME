@@ -181,6 +181,27 @@ export function assessInsightSufficiency(
 }
 
 /**
+ * V0.6 fix: an insight must run on every saved record, not on a stale list.
+ * The save → "growth changed" event is asynchronous, so the in-memory list can be
+ * one render behind while the server copy (or localStorage) already holds the new
+ * entry. The union by id is newest-first and a local record wins for the same id
+ * because it carries the text the owner just edited.
+ */
+export function resolveInsightRecords(
+  local: readonly InsightSourceRecord[],
+  remote: readonly InsightSourceRecord[] = []
+): InsightSourceRecord[] {
+  const byId = new Map<string, InsightSourceRecord>();
+  for (const record of remote) {
+    if (record?.id) byId.set(record.id, record);
+  }
+  for (const record of local) {
+    if (record?.id) byId.set(record.id, record);
+  }
+  return [...byId.values()].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
+}
+
+/**
  * Picks what an insight run is allowed to see: recent first, within the window,
  * capped by record count *and* total characters. When the window holds fewer than
  * three records the selection widens to the newest records overall, so a user who

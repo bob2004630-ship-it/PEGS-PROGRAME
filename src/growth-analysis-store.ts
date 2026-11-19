@@ -25,6 +25,8 @@ import {
   type GrowthSufficiency
 } from '../shared/growth-analysis.js';
 import type { SkillKey } from '../shared/types.js';
+import { GROWTH_CONTENT_MAX_LENGTH } from './growth-store.js';
+import { syncGrowthAnalyses } from './pegs-sync.js';
 
 export const GROWTH_ANALYSIS_SCHEMA_VERSION = 1;
 export type GrowthAnalysisStorageStatus = 'ok' | 'empty' | 'corrupt' | 'unavailable';
@@ -120,7 +122,7 @@ function sanitizeDecision(value: unknown, findingIds: Set<string>): GrowthSkillD
   };
 }
 
-function sanitizeAnalysis(value: unknown): GrowthAnalysis | null {
+export function sanitizeAnalysis(value: unknown): GrowthAnalysis | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   const id = text(raw.id, 64);
@@ -162,7 +164,7 @@ function sanitizeAnalysis(value: unknown): GrowthAnalysis | null {
     findings,
     decisions,
     recordSnapshot: {
-      content: typeof snapshotRaw.content === 'string' ? snapshotRaw.content.slice(0, 3000) : '',
+      content: typeof snapshotRaw.content === 'string' ? snapshotRaw.content.slice(0, GROWTH_CONTENT_MAX_LENGTH) : '',
       category: text(snapshotRaw.category, 20) || 'other',
       createdAt: isoDate(snapshotRaw.createdAt) ?? analyzedAt
     }
@@ -297,6 +299,7 @@ export class LocalGrowthAnalysisRepository {
     } catch {
       throw new Error('Browser storage is full; delete older analyses or export a backup.');
     }
+    syncGrowthAnalyses(analyses);
   }
 
   private quarantine(target: Storage, raw: string): void {

@@ -15,6 +15,7 @@ import {
   type SkillScore
 } from '../shared/skill-rubric.js';
 import type { SkillTree, SkillTreeNode } from '../shared/skill-tree.js';
+import { isAbilityNode } from '../shared/skill-tree.js';
 import { tidyLayout, type LayoutResult } from '../shared/skill-layout.js';
 import { LocalSkillTreeRepository, type SkillReport } from './skill-tree-store.js';
 
@@ -250,8 +251,30 @@ class SkillMapView {
     this.refs.legend.replaceChildren(legend);
   }
 
+  /**
+   * V0.6: draw ability nodes plus the categories above them. Concepts, tools,
+   * platforms, resources and outcomes stay in the knowledge system, so learning
+   * about STM32 can never look like an ability.
+   */
+  private visibleNodes(): SkillTreeNode[] {
+    const nodes = this.tree?.nodes ?? [];
+    const abilityIds = new Set(nodes.filter(isAbilityNode).map(node => node.id));
+    if (abilityIds.size === 0) return [];
+    const keep = new Set<string>();
+    for (const id of abilityIds) {
+      let current = nodes.find(node => node.id === id);
+      const guard = new Set<string>();
+      while (current && !guard.has(current.id)) {
+        guard.add(current.id);
+        keep.add(current.id);
+        current = current.parentId ? nodes.find(node => node.id === current?.parentId) : undefined;
+      }
+    }
+    return nodes.filter(node => keep.has(node.id));
+  }
+
   private domainList(): string[] {
-    const domains = (this.tree?.nodes ?? []).map(node => node.domain).filter(Boolean);
+    const domains = this.visibleNodes().map(node => node.domain).filter(Boolean);
     return Array.from(new Set(domains)).sort((left, right) => left.localeCompare(right));
   }
 
@@ -272,8 +295,8 @@ class SkillMapView {
   }
 
   private renderCount(): void {
-    const nodes = this.tree?.nodes ?? [];
-    const scored = nodes.filter(node => node.score !== null).length;
+    const nodes = this.visibleNodes();
+    const scored = nodes.filter(node => isAbilityNode(node)).length;
     const domains = this.domainList().length;
     this.refs.count.textContent = domains ? fill(text('skillsDomains'), { count: scored, domains }) : fill(text('skills'), { count: scored });
   }
@@ -283,7 +306,7 @@ class SkillMapView {
    * stay together and a connector never has to cross another branch.
    */
   private layout(): LayoutResult {
-    const nodes = this.tree?.nodes ?? [];
+    const nodes = this.visibleNodes();
     const narrow = window.matchMedia('(max-width: 620px)').matches;
     return tidyLayout(
       nodes.map(node => ({
@@ -306,7 +329,7 @@ class SkillMapView {
   }
 
   private renderNodes(): void {
-    const nodes = this.tree?.nodes ?? [];
+    const nodes = this.visibleNodes();
     if (nodes.length === 0) {
       this.refs.links.replaceChildren();
       this.refs.canvas.replaceChildren(this.refs.links);
@@ -364,7 +387,7 @@ class SkillMapView {
 
   private renderLinks(result: LayoutResult, scale: number): void {
     const paths: SVGPathElement[] = [];
-    const nodes = new Map((this.tree?.nodes ?? []).map(node => [node.id, node]));
+    const nodes = new Map(this.visibleNodes().map(node => [node.id, node]));
     for (const position of result.positions.values()) {
       const node = nodes.get(position.id);
       const parent = node?.parentId ? result.positions.get(node.parentId) : undefined;

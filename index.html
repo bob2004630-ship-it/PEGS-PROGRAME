@@ -8,7 +8,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111820'/%3E%3Cpath d='M16 18h13c11 0 18 5 18 14S40 46 29 46H16V18Zm11 20c6 0 9-2 9-6s-3-6-9-6v12Z' fill='%2327d8d0'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/runtime.css" />
     <link rel="stylesheet" href="/src/growth.css" />
@@ -16,20 +16,21 @@
     <link rel="stylesheet" href="/src/growth-ai.css" />
     <link rel="stylesheet" href="/src/skill-tree.css" />
     <link rel="stylesheet" href="/src/skill-map.css" />
+    <link rel="stylesheet" href="/src/knowledge.css" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
     <header class="topbar">
       <a class="brand" href="#" aria-label="PEGS home"><span class="brand-mark">P/</span> PEGS</a>
       <div class="scan-state"><span class="pulse"></span> <span id="scanState" data-i18n="status.demo">DEMO INDEX</span> <span class="muted" id="scanTime" data-i18n="status.ready">READY</span></div>
-      <div class="top-actions"><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
+      <div class="top-actions"><button class="sync-state" id="syncState" type="button" data-state="synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="syncStateLabel"></span></button><a class="growth-entry" id="knowledgeEntry" href="#knowledge" aria-label="Knowledge system"><span id="knowledgeEntryLabel">KNOWLEDGE</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
     </header>
 
     <main>
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow" data-i18n="hero.eyebrow">DEVELOPER PASSPORT / VERIFIED BY CODE</p>
-          <h1><span data-i18n="hero.line1">Your code becomes</span><br><em data-i18n="hero.line2">your skill tree.</em></h1>
+          <h1><span data-i18n="hero.line1">Your code becomes</span><br><em data-i18n="hero.line2">your skill tree</em></h1>
           <p class="lede"><span data-i18n="hero.lede1">No self-reported skills. No vanity metrics.</span><br><span data-i18n="hero.lede2">Every level is verified by the code you ship.</span></p>
           <div class="hero-actions">
             <a class="primary-btn" id="heroLog" href="#growth"><span id="heroLogLabel">LOG A RECORD</span> <span>↗</span></a>
@@ -68,7 +69,7 @@
 
       <section class="workspace" id="tree">
         <div class="section-heading">
-          <div><p class="eyebrow" data-i18n="tree.eyebrow">PERSONAL SKILL TREE / AI SCORED</p><h2 data-i18n="tree.title">What you actually practise.</h2></div>
+          <div><p class="eyebrow" data-i18n="tree.eyebrow">PERSONAL SKILL TREE / AI SCORED</p><h2 data-i18n="tree.title">What you actually practise</h2></div>
           <div class="legend" id="treeLegend"></div>
         </div>
 
@@ -83,7 +84,7 @@
             </div>
           </div>
           <div class="tree-empty" id="treeEmpty" hidden>
-            <b data-i18n="tree.emptyTitle">Your skill tree is waiting for its first record.</b>
+            <b data-i18n="tree.emptyTitle">Your skill tree is waiting for its first record</b>
             <p data-i18n="tree.emptyBody">Submit a learning experience or an AI capability report and skills will light up here.</p>
             <a class="tree-empty-cta" href="#growth" data-i18n="tree.emptyCta">LOG A RECORD →</a>
           </div>
@@ -92,6 +93,8 @@
       </section>
 
       <section class="skilltree" id="skills" aria-labelledby="skillTreeTitle"></section>
+
+      <section class="knowledge" id="knowledge" aria-labelledby="knowledgeTitle"></section>
 
       <section class="growth" id="growth" aria-labelledby="growthTitle"></section>
 
@@ -162,7 +165,7 @@
     <aside class="ai-settings" id="aiSettings" aria-hidden="true">
       <button class="drawer-close" id="aiSettingsClose" data-i18n-aria="ai.close" aria-label="Close AI settings">×</button>
       <p class="eyebrow" data-i18n="ai.eyebrow">AI REVIEW / ACCOUNT SETTINGS</p>
-      <h2 data-i18n="ai.title">Choose where code review runs.</h2>
+      <h2 data-i18n="ai.title">Choose where code review runs</h2>
       <p data-i18n="ai.description">Local Ollama keeps code on this machine. Cloud-compatible providers send selected evidence snippets to the configured API.</p>
       <form id="aiSettingsForm">
         <label><span data-i18n="ai.provider">PROVIDER</span><select id="aiProvider"><option value="ollama">Ollama · Local</option><option value="openai-compatible">OpenAI-compatible API</option></select></label>
@@ -174,7 +177,7 @@
         <output id="aiResult" aria-live="polite"></output>
       </form>
     </aside>
-    <div class="modal" id="scoreModal" aria-hidden="true"><div><button id="modalClose">×</button><p class="eyebrow" data-i18n="modal.eyebrow">SCORING RUBRIC / V1</p><h2 data-i18n="modal.title">One rubric. Five levels.</h2><p data-i18n="modal.description">Every skill comes from a growth record or a capability report. One fixed rubric scores them, so different models cannot change what a score means.</p><ol><li><b>40</b> <span data-i18n="modal.step1">Learning — still studying, planned, or not yet independent.</span></li><li><b>60</b> <span data-i18n="modal.step2">Mastered — stated as possessed. This is the default.</span></li><li><b>75</b> <span data-i18n="modal.step3">Independent — completed real tasks alone.</span></li><li><b>85</b> <span data-i18n="modal.step4">In production — used in a real project or delivery.</span></li><li><b>95</b> <span data-i18n="modal.step5">Deep mastery — complex problems, optimisation, or teaching others.</span></li></ol></div></div>
+    <div class="modal" id="scoreModal" aria-hidden="true"><div><button id="modalClose">×</button><p class="eyebrow" data-i18n="modal.eyebrow">SCORING RUBRIC / V1</p><h2 data-i18n="modal.title">One rubric, five levels</h2><p data-i18n="modal.description">Every skill comes from a growth record or a capability report. One fixed rubric scores them, so different models cannot change what a score means.</p><ol><li><b>40</b> <span data-i18n="modal.step1">Learning — still studying, planned, or not yet independent.</span></li><li><b>60</b> <span data-i18n="modal.step2">Mastered — stated as possessed. This is the default.</span></li><li><b>75</b> <span data-i18n="modal.step3">Independent — completed real tasks alone.</span></li><li><b>85</b> <span data-i18n="modal.step4">In production — used in a real project or delivery.</span></li><li><b>95</b> <span data-i18n="modal.step5">Deep mastery — complex problems, optimisation, or teaching others.</span></li></ol></div></div>
     <div class="scan-overlay" id="scanOverlay" aria-hidden="true" hidden>
       <div class="scan-terminal"><p class="eyebrow" data-i18n="scan.eyebrow">REPOSITORY SCAN / LIVE</p><div class="scan-orbit"><span></span><b id="scanPercent">0%</b></div><h2 id="scanTitle" data-i18n="scan.preparing">Preparing your scan…</h2><p id="scanDetail" data-i18n="scan.preparing.detail">The worker will report each verified stage.</p><div class="scan-progress"><i id="scanProgress"></i></div><code id="scanLog">QUEUED</code><ol class="scan-steps" id="scanSteps"><li data-stage="repositories" data-i18n="scan.repositories">Repositories</li><li data-stage="evidence" data-i18n="scan.evidence">Code evidence</li><li data-stage="ai_review" data-i18n="scan.ai">Local AI review</li><li data-stage="scoring" data-i18n="scan.graph">Skill graph</li></ol><div class="scan-actions"><button id="scanRetry" type="button" data-i18n="scan.retry" hidden>RETRY SCAN</button><button id="scanClose" type="button" data-i18n="scan.close" hidden>CLOSE</button></div></div>
     </div>

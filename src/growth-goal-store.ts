@@ -8,6 +8,7 @@
  */
 
 import { GROWTH_GOAL_MAX_LENGTH, GROWTH_GOAL_STORAGE_KEY, normalizeGoalText, type GrowthGoal } from '../shared/growth-insight.js';
+import { syncGrowthGoal } from './pegs-sync.js';
 
 export const GROWTH_GOAL_SCHEMA_VERSION = 1;
 export type GrowthGoalStorageStatus = 'ok' | 'empty' | 'corrupt' | 'unavailable';
@@ -90,6 +91,7 @@ export class LocalGrowthGoalRepository {
     } catch {
       throw new Error('Browser storage is full; the goal could not be saved.');
     }
+    syncGrowthGoal(goal);
     return goal;
   }
 
@@ -101,6 +103,7 @@ export class LocalGrowthGoalRepository {
     } catch {
       /* nothing useful to do */
     }
+    syncGrowthGoal(null);
   }
 
   private quarantine(target: Storage, raw: string): void {

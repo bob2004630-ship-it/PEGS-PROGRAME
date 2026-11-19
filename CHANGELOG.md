@@ -3,6 +3,27 @@
 All notable changes to PEGS are documented here. PEGS is an independent
 derivative of DEVTREE; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## 0.5.0 — 2026-11-18
+
+Single-user, local-first persistence with incremental long-term AI memory.
+
+- Added `server/pegs-store.ts`: atomic JSON state under `%USERPROFILE%\PEGS\data`
+  (`PEGS_DATA_DIR` override), rolling backups, corrupt-file quarantine and
+  newest-backup recovery, plus a Markdown mirror of the long-term memory.
+- Added `/api/pegs/*` endpoints for state, records, analyses, goal, insights,
+  skills, one-time import and memory. Every PEGS data endpoint is loopback-only
+  and rejects a foreign `Host` header.
+- The browser hydrates localStorage from the local file store before any PEGS
+  module mounts and mirrors each successful write back to it. Existing data is
+  imported once with a verbatim on-disk backup and count verification; the
+  original localStorage payload is never deleted.
+- Added incremental long-term growth memory: insights carry accumulated memory
+  into the next run, records newer than `coveredUntil` extend it, and a rebuild
+  archives the old summary and re-reads every raw record.
+- Server and dev/preview scripts now bind `127.0.0.1` only.
+- No PostgreSQL, Docker, GitHub login or device-cookie identity is required.
+- Verified with 62/62 unit tests, typecheck and production build.
+
 ## 0.4.0 — 2026-11-18
 
 DevTree removal from the default interface, real data on the skill map, and a

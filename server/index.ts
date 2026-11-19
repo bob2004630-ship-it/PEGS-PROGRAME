@@ -20,4 +20,4 @@ http.createServer(async (req, res) => {
     try { const body = await fs.readFile(file); const isHtml = path.extname(file) === '.html'; res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'cache-control': isHtml ? 'no-cache' : 'public, max-age=31536000, immutable' }); res.end(body); }
     catch { const body = await fs.readFile(path.join(dist, 'index.html')); res.writeHead(200, { 'content-type': types['.html'], 'cache-control': 'no-cache' }); res.end(body); }
   } catch (error) { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: error instanceof Error?error.message:'Unknown server error' })); }
-}).listen(Number(process.env.PORT || 4173), () => console.log(`DEVTREE running at http://localhost:${process.env.PORT || 4173}`));
+}).listen(Number(process.env.PORT || 4173), '127.0.0.1', () => console.log(`PEGS running at http://127.0.0.1:${process.env.PORT || 4173}`));

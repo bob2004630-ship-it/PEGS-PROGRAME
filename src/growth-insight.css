@@ -164,6 +164,20 @@
 .gi-notice[data-tone="warn"] { border-color: var(--amber); background: #f7f0e2; color: #7a5a1c; }
 .gi-notice[hidden] { display: none; }
 
+.gi-memory {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 16px 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.gi-memory-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gi-memory-text { margin: 0; font-size: var(--fs-body-sm); line-height: 1.8; color: #3d4a53; white-space: pre-wrap; }
+.gi-memory-text[data-empty="true"] { color: #8b959b; }
+.gi-memory-meta { font: var(--fs-micro) var(--mono); letter-spacing: .06em; color: #9aa4aa; }
+
 /* ---------- insight card ---------- */
 
 .gi-view { margin-top: 20px; }

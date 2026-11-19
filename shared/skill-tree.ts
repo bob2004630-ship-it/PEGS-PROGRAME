@@ -11,6 +11,7 @@ import {
   snapToRubric,
   type SkillScore
 } from './skill-rubric.js';
+import type { KnowledgeEntityType, KnowledgeState } from './knowledge.js';
 
 export const SKILL_TREE_VERSION = 2;
 export const SKILL_TREE_MAX_EVENTS = 300;
@@ -20,10 +21,22 @@ export type SkillOrigin = 'ai' | 'manual' | 'placeholder';
 export type SkillEventKind = 'created' | 'raised' | 'corrected' | 'manual' | 'merge' | 'delete' | 'reclassified';
 
 /**
- * What a node stands for. Only `domain` and `skill` may own children:
- * a chip/board (`platform`) or a named project is context, not a category.
+ * What a node stands for. Only `domain` and `skill` may own children: a chip, a
+ * tool, a book, a concept or a named project is context, not a category.
+ * V0.6 adds the knowledge kinds so the ability tree can hold context without
+ * turning it into a scored ability.
  */
-export type SkillNodeKind = 'domain' | 'skill' | 'platform' | 'project';
+export type SkillNodeKind =
+  | 'domain'
+  | 'skill'
+  | 'knowledge'
+  | 'concept'
+  | 'tool'
+  | 'platform'
+  | 'resource'
+  | 'practice'
+  | 'outcome'
+  | 'project';
 
 export interface SkillTreeNode {
   /** Stable, name-derived id; survives reloads and future database moves. */
@@ -115,9 +128,9 @@ export function looksLikePlatformName(name: string): boolean {
   return PLATFORM_PART_NUMBER.test(compact) || PLATFORM_WORD.test(compact);
 }
 
-/** Platforms and projects are leaves in the taxonomy: they never own child skills. */
+/** Platforms, tools, resources and projects are leaves: they never own children. */
 export function canOwnChildren(kind: SkillNodeKind | undefined): boolean {
-  return kind !== 'platform' && kind !== 'project';
+  return kind === 'domain' || kind === 'skill';
 }
 
 function inferKind(node: SkillTreeNode): SkillNodeKind {
@@ -377,6 +390,8 @@ export function applyExtraction(
       existing.placeholder = false;
       existing.origin = 'ai';
       existing.rubricVersion = SKILL_RUBRIC_VERSION;
+      // A structural ancestor that now has its own evidence becomes a real node.
+      existing.kind = skill.kind ?? 'skill';
       existing.updatedAt = at;
       updated.push(existing.id);
       event(next, {
@@ -601,8 +616,28 @@ export interface SkillTreeStats {
   lastUpdatedAt: string | null;
 }
 
+/**
+ * V0.6: only a node that genuinely stands for an *ability* may enter the score
+ * average. A chip/board (platform), a named project or a structural category is
+ * context — learning about STM32 must not raise "your ability is 85".
+ */
+export function skillNodeKind(node: SkillTreeNode): SkillNodeKind {
+  // An explicit non-ability kind always wins: nothing below re-scores a chip,
+  // a book, a concept or a delivery.
+  if (node.kind && node.kind !== 'domain' && node.kind !== 'skill') return node.kind;
+  // A node with no score is structural (or an unscored topic).
+  if (node.score === null) return node.kind ?? 'domain';
+  // A scored "domain" is a placeholder that later received real evidence, which
+  // is exactly how V0.5 stored RTOS before it was upgraded.
+  return 'skill';
+}
+
+export function isAbilityNode(node: SkillTreeNode): boolean {
+  return node.score !== null && (node.kind === undefined || node.kind === 'skill' || node.kind === 'domain');
+}
+
 export function treeStats(tree: SkillTree, now = Date.now()): SkillTreeStats {
-  const scored = tree.nodes.filter(node => node.score !== null);
+  const scored = tree.nodes.filter(isAbilityNode);
   const week = 7 * 24 * 60 * 60 * 1000;
   return {
     total: tree.nodes.length,
@@ -613,4 +648,80 @@ export function treeStats(tree: SkillTree, now = Date.now()): SkillTreeStats {
     recent: scored.filter(node => now - Date.parse(node.createdAt) < week).length,
     lastUpdatedAt: tree.updatedAt
   };
+}
+
+const KNOWLEDGE_TO_NODE_KIND: Record<KnowledgeEntityType, SkillNodeKind> = {
+  knowledge: 'knowledge',
+  concept: 'concept',
+  ability: 'skill',
+  tool: 'tool',
+  platform: 'platform',
+  resource: 'resource',
+  practice: 'practice',
+  outcome: 'outcome'
+};
+
+export interface TreeReclassification {
+  nodeId: string;
+  name: string;
+  from: SkillNodeKind;
+  to: SkillNodeKind;
+}
+
+/**
+ * V0.6 migration: the knowledge graph knows what a name actually is. A node the
+ * V0.5 extractor scored as a "skill" but the knowledge extraction typed as a
+ * concept, tool, resource or outcome is reclassified here.
+ *
+ * The score, id, sources and history are never changed. A new `reclassified`
+ * event records the decision, so the change is auditable and reversible.
+ */
+export function reclassifyFromKnowledge(
+  tree: SkillTree,
+  knowledge: KnowledgeState,
+  at = new Date().toISOString()
+): { tree: SkillTree; changes: TreeReclassification[] } {
+  if (knowledge.entities.length === 0 || tree.nodes.length === 0) return { tree, changes: [] };
+  const next = clone(tree);
+  const changes: TreeReclassification[] = [];
+  const byName = new Map<string, KnowledgeEntityType[]>();
+  for (const entity of knowledge.entities) {
+    const names = [entity.name, ...entity.aliases].map(normalizeSkillName);
+    for (const name of names) {
+      if (!name) continue;
+      const list = byName.get(name) ?? [];
+      list.push(entity.type);
+      byName.set(name, list);
+    }
+  }
+
+  for (const node of next.nodes) {
+    if (node.score === null) continue;
+    const current = node.kind ?? 'skill';
+    if (current !== 'skill' && current !== 'domain') continue;
+    const types = byName.get(normalizeSkillName(node.name));
+    if (!types || types.length === 0) continue;
+    // If any same-named entity is an ability, the node really is an ability.
+    if (types.includes('ability')) continue;
+    const target = types.find(type => type !== 'knowledge');
+    if (!target) continue;
+    const kind = KNOWLEDGE_TO_NODE_KIND[target];
+    if (kind === current) continue;
+    node.kind = kind;
+    node.updatedAt = at;
+    changes.push({ nodeId: node.id, name: node.name, from: current, to: kind });
+    event(next, {
+      nodeId: node.id,
+      nodeName: node.name,
+      at,
+      from: node.score,
+      to: node.score,
+      kind: 'reclassified',
+      reason: `Knowledge graph classifies this as ${kind}; the score and history are kept.`
+    });
+  }
+
+  if (changes.length === 0) return { tree, changes };
+  next.updatedAt = at;
+  return { tree: next, changes };
 }

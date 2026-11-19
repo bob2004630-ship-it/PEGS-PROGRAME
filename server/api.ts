@@ -9,6 +9,9 @@ import { buildPublicPassport } from './passport.js';
 import { analyzeGrowthInsight, analyzeGrowthRecord, GrowthAiError, resolveGrowthAiConfig, type GrowthAiRuntimeSettings } from './growth-ai.js';
 import { GROWTH_SKILL_KEYS } from '../shared/growth-analysis.js';
 import { extractSkills, SKILL_EXTRACTION_MAX_TEXT, type KnownSkillHint } from './skill-extraction.js';
+import { extractKnowledge, KNOWLEDGE_EXTRACTION_MAX_CHARS, type KnownEntityHint } from './knowledge-extraction.js';
+import { pegsStore, stateCounts } from './pegs-store.js';
+import type { PegsState } from '../shared/pegs-state.js';
 import {
   GROWTH_GOAL_MAX_LENGTH,
   GROWTH_INSIGHT_MAX_CHARS,
@@ -20,7 +23,11 @@ import {
 import type { AiProvider, AnalysisResult, SkillKey } from '../shared/types.js';
 
 const COOKIE = 'devtree_session';
-const GROWTH_CONTENT_LIMIT = 3000;
+/**
+ * Same value as `GROWTH_CONTENT_MAX_LENGTH`: a report that fits in storage must be
+ * analysable. The model call itself is chunked in server/growth-ai.ts.
+ */
+const GROWTH_CONTENT_LIMIT = 20_000;
 const GROWTH_CATEGORIES = new Set(['learning', 'work', 'project', 'other']);
 const growthRateWindow = new Map<string, number[]>();
 
@@ -42,6 +49,26 @@ function growthRateLimited(req: IncomingMessage, limit = 8, windowMs = 60_000, b
   recent.push(now);
   growthRateWindow.set(key, recent);
   return false;
+}
+
+/** Normalises optional knowledge hints so the model can reuse existing names. */
+function knownEntityHints(value: unknown): KnownEntityHint[] {
+  if (!Array.isArray(value)) return [];
+  const hints: KnownEntityHint[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Record<string, unknown>;
+    if (typeof raw.name !== 'string') continue;
+    const name = raw.name.trim().slice(0, 80);
+    if (!name) continue;
+    hints.push({
+      name,
+      type: typeof raw.type === 'string' ? raw.type.trim().slice(0, 20) : '',
+      domain: typeof raw.domain === 'string' ? raw.domain.trim().slice(0, 40) : ''
+    });
+    if (hints.length >= 200) break;
+  }
+  return hints;
 }
 
 /** Normalises optional tree hints so the model can reuse existing skill names. */
@@ -97,8 +124,28 @@ export function resolveAppUrl(req:IncomingMessage,configured=process.env.APP_URL
 }
 function appUrl(req:IncomingMessage){return resolveAppUrl(req)}
 function session(req: IncomingMessage) { return getSession(cookies(req)[COOKIE]); }
-async function rawBody(req:IncomingMessage):Promise<Buffer>{const chunks:Buffer[]=[];let size=0;for await(const chunk of req){const value=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=value.length;if(size>2_000_000)throw new Error('Request body exceeds the 2 MB limit.');chunks.push(value)}return Buffer.concat(chunks)}
+async function rawBody(req:IncomingMessage,limit=2_000_000):Promise<Buffer>{const chunks:Buffer[]=[];let size=0;for await(const chunk of req){const value=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=value.length;if(size>limit)throw new Error(`Request body exceeds the ${Math.round(limit/1_000_000)} MB limit.`);chunks.push(value)}return Buffer.concat(chunks)}
 async function jsonBody<T>(req:IncomingMessage):Promise<T>{const body=await rawBody(req);return JSON.parse(body.toString('utf8')||'{}') as T}
+async function pegsJsonBody<T>(req:IncomingMessage):Promise<T>{const body=await rawBody(req,8_000_000);return JSON.parse(body.toString('utf8')||'{}') as T}
+
+/**
+ * PEGS is a single-user local application: its data endpoints only answer a
+ * browser running on this machine. The socket address check blocks a LAN client;
+ * the Host check blocks DNS-rebinding tricks that reach 127.0.0.1 with a foreign
+ * Host header.
+ */
+function isLoopbackRequest(req: IncomingMessage): boolean {
+  const address = req.socket.remoteAddress || '';
+  if (address !== '127.0.0.1' && address !== '::1' && address !== '::ffff:127.0.0.1') return false;
+  const host = String(req.headers.host || '');
+  let hostname = '';
+  try {
+    hostname = new URL(`http://${host}`).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
+}
 export function verifyWebhookSignature(body:Buffer,signature:string|undefined,secret=process.env.GITHUB_WEBHOOK_SECRET):boolean{if(!secret||!signature)return false;const expected=`sha256=${crypto.createHmac('sha256',secret).update(body).digest('hex')}`;return expected.length===signature.length&&crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(signature))}
 function aiInput(body:{provider?:unknown;baseUrl?:unknown;model?:unknown;apiKey?:unknown}){if(body.provider!=='ollama'&&body.provider!=='openai-compatible')throw new Error('Choose a supported AI provider.');if(typeof body.baseUrl!=='string'||typeof body.model!=='string'||typeof body.apiKey!=='string')throw new Error('AI settings are incomplete.');if(body.baseUrl.length>500||!body.model.trim()||body.model.length>200||body.apiKey.length>1000)throw new Error('AI settings contain an invalid URL, model, or key.');return{provider:body.provider as AiProvider,baseUrl:assertSafeAiEndpoint(body.provider,body.baseUrl),model:body.model.trim(),apiKey:body.apiKey.trim()||undefined}}
 
@@ -109,6 +156,233 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     const event=String(req.headers['x-github-event']||'unknown');const delivery=String(req.headers['x-github-delivery']||'');if(!delivery)return json(res,400,{error:'GitHub delivery ID is missing.'});if(!await registerWebhookDelivery(delivery,event))return json(res,202,{ok:true,duplicate:true});if(event!=='push')return json(res,202,{ok:true,ignored:true});
     const payload=JSON.parse(body.toString('utf8')) as {repository?:{full_name?:string}};const repository=payload.repository?.full_name;if(!repository)return json(res,400,{error:'Repository is missing.'});
     const quests=await acceptedQuestsForRepository(repository);let scans=0;for(const githubId of new Set(quests.map(quest=>quest.githubId))){const scan=await createScan(githubId);if(scan.created){await enqueueScan(scan.id);scans++}}return json(res,202,{ok:true,scans});
+  }
+  if (url.pathname.startsWith('/api/pegs/')) {
+    if (!isLoopbackRequest(req)) return json(res, 403, { error: 'PEGS local data is only available from this computer.' });
+    const body = async <T>(): Promise<T | null> => {
+      try {
+        return await pegsJsonBody<T>(req);
+      } catch {
+        return null;
+      }
+    };
+
+    /**
+     * V0.6.1: every write must name the revision it read. A missing header is a
+     * 428 (the V0.6.0 client), a stale number is a 409, and the newest state is
+     * always returned so the caller can merge and retry once.
+     */
+    const expectedRevision = (): number | null => {
+      const raw = req.headers['x-pegs-revision'];
+      const value = Array.isArray(raw) ? raw[0] : raw;
+      if (value === undefined || value === '') return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : null;
+    };
+    type CheckedOutcome =
+      | { ok: true; state: PegsState; revision: number }
+      | { ok: false; status: number; body: Record<string, unknown> };
+    const checkedPatch = async (patch: (current: PegsState) => Partial<PegsState>): Promise<CheckedOutcome> => {
+      const expected = expectedRevision();
+      if (expected === null) {
+        const current = await pegsStore.readState();
+        return {
+          ok: false,
+          status: 428,
+          body: {
+            code: 'revision_required',
+            error: 'This client did not send the revision it read; reload before saving.',
+            revision: current.state.revision,
+            state: current.state
+          }
+        };
+      }
+      const result = await pegsStore.patchStateChecked(patch, expected);
+      if (result.conflict) {
+        return {
+          ok: false,
+          status: 409,
+          body: {
+            code: 'revision_conflict',
+            error: 'This browser tab was behind. Reload and merge the newest state.',
+            revision: result.revision,
+            state: result.state
+          }
+        };
+      }
+      return { ok: true, state: result.state, revision: result.revision };
+    };
+    const conflict = (outcome: CheckedOutcome) =>
+      outcome.ok ? null : json(res, outcome.status, outcome.body);
+
+    if (url.pathname === '/api/pegs/state' && req.method === 'GET') {
+      return json(res, 200, await pegsStore.readState());
+    }
+    if (url.pathname === '/api/pegs/state' && req.method === 'PUT') {
+      const payload = await body<unknown>();
+      if (payload === null) return json(res, 400, { error: 'The state payload must be valid JSON.' });
+      const outcome = await checkedPatch(() => payload as Partial<PegsState>);
+      const refused = conflict(outcome);
+      if (refused) return refused;
+      if (!outcome.ok) return;
+      return json(res, 200, {
+        state: outcome.state,
+        counts: stateCounts(outcome.state),
+        revision: outcome.revision,
+        dataDir: pegsStore.dataDir
+      });
+    }
+    if (url.pathname === '/api/pegs/import' && req.method === 'POST') {
+      const payload = await body<Record<string, unknown>>();
+      if (!payload) return json(res, 400, { error: 'The import payload must be valid JSON.' });
+      const result = await pegsStore.importState(payload, { force: payload.force === true });
+      return json(res, result.imported ? 201 : 409, result);
+    }
+
+    if (url.pathname === '/api/pegs/records') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { records: state.records, updatedAt: state.updatedAt, revision: state.revision });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<{ records?: unknown } | unknown[]>();
+        const list = Array.isArray(payload) ? payload : payload?.records;
+        if (!Array.isArray(list)) return json(res, 400, { error: 'records must be an array.' });
+        const outcome = await checkedPatch(() => ({ records: list as PegsState['records'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          records: outcome.state.records,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/analyses') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { analyses: state.analyses, updatedAt: state.updatedAt });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<{ analyses?: unknown } | unknown[]>();
+        const list = Array.isArray(payload) ? payload : payload?.analyses;
+        if (!Array.isArray(list)) return json(res, 400, { error: 'analyses must be an array.' });
+        const outcome = await checkedPatch(() => ({ analyses: list as PegsState['analyses'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          analyses: outcome.state.analyses,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/insights') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { insights: state.insights, updatedAt: state.updatedAt });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<{ insights?: unknown } | unknown[]>();
+        const list = Array.isArray(payload) ? payload : payload?.insights;
+        if (!Array.isArray(list)) return json(res, 400, { error: 'insights must be an array.' });
+        const outcome = await checkedPatch(() => ({ insights: list as PegsState['insights'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          insights: outcome.state.insights,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/goal') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { goal: state.goal, updatedAt: state.updatedAt });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<{ goal?: unknown } | unknown>();
+        const goal = payload && typeof payload === 'object' && !Array.isArray(payload) && 'goal' in payload ? payload.goal : payload;
+        const outcome = await checkedPatch(() => ({ goal: (goal ?? null) as PegsState['goal'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          goal: outcome.state.goal,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/skills') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { skills: state.skills, updatedAt: state.updatedAt });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<Record<string, unknown>>();
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+          return json(res, 400, { error: 'skills must be an object.' });
+        }
+        const patch: Partial<PegsState['skills']> = {};
+        if ('tree' in payload) patch.tree = payload.tree as PegsState['skills']['tree'];
+        if (Array.isArray(payload.reports)) patch.reports = payload.reports as PegsState['skills']['reports'];
+        if (Array.isArray(payload.snapshots)) patch.snapshots = payload.snapshots as PegsState['skills']['snapshots'];
+        const outcome = await checkedPatch(current => ({ skills: { ...current.skills, ...patch } }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          skills: outcome.state.skills,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/knowledge') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { knowledge: state.knowledge, updatedAt: state.updatedAt });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<Record<string, unknown>>();
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+          return json(res, 400, { error: 'knowledge must be an object.' });
+        }
+        const knowledge = 'knowledge' in payload ? payload.knowledge : payload;
+        if (!knowledge || typeof knowledge !== 'object' || Array.isArray(knowledge)) {
+          return json(res, 400, { error: 'knowledge must be an object.' });
+        }
+        const outcome = await checkedPatch(() => ({ knowledge: knowledge as PegsState['knowledge'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          knowledge: outcome.state.knowledge,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/memory' && req.method === 'GET') {
+      return json(res, 200, await pegsStore.readMemory());
+    }
+    if (url.pathname === '/api/pegs/memory' && req.method === 'PUT') {
+      const payload = await body<{ memory?: unknown } | unknown>();
+      if (payload === null) return json(res, 400, { error: 'The memory payload must be valid JSON.' });
+      const value = payload && typeof payload === 'object' && !Array.isArray(payload) && 'memory' in payload ? payload.memory : payload;
+      const memory = await pegsStore.saveMemory(value);
+      return json(res, 200, { memory, dataDir: pegsStore.dataDir });
+    }
+    if (url.pathname === '/api/pegs/memory/rebuild' && req.method === 'POST') {
+      const archived = await pegsStore.archiveMemory('rebuild');
+      return json(res, 200, { ok: true, ...archived, dataDir: pegsStore.dataDir });
+    }
+    return json(res, 404, { error: 'Not found' });
   }
   if (url.pathname === '/api/health') { const [database,queue,ollama]=await Promise.all([dbHealth(),queueHealth(),ollamaStatus()]); return json(res, database&&queue?200:503, { ok: database&&queue, database, queue, oauthConfigured: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET), ollama }); }
   if (url.pathname === '/api/auth/status') {
@@ -187,9 +461,9 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     }
   }
   if (url.pathname === '/api/growth/insight' && req.method === 'POST') {
-    let payload: { records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown };
+    let payload: { records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown; memoryMode?: unknown };
     try {
-      payload = await jsonBody<{ records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown }>(req);
+      payload = await jsonBody<{ records?: unknown; goal?: unknown; confirmedSkills?: unknown; previousSummary?: unknown; memoryMode?: unknown }>(req);
     } catch {
       return json(res, 400, { error: 'The request body must be valid JSON.', code: 'invalid_input' });
     }
@@ -264,7 +538,8 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           records,
           goal,
           confirmedSkills,
-          previousSummary: typeof payload.previousSummary === 'string' ? payload.previousSummary.slice(0, 600) : ''
+          previousSummary: typeof payload.previousSummary === 'string' ? payload.previousSummary.slice(0, 1800) : '',
+          memoryMode: payload.memoryMode === true
         },
         config
       );
@@ -298,6 +573,36 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     } catch (error) {
       if (error instanceof GrowthAiError) return json(res, error.status, { error: error.message, code: error.code });
       return json(res, 502, { error: error instanceof Error ? error.message : 'Skill extraction failed.', code: 'ai_request_failed' });
+    }
+  }
+  if (url.pathname === '/api/knowledge/extract' && req.method === 'POST') {
+    let payload: { text?: unknown; sourceType?: unknown; sourceRecordId?: unknown; knownEntities?: unknown };
+    try {
+      payload = await jsonBody<{ text?: unknown; sourceType?: unknown; sourceRecordId?: unknown; knownEntities?: unknown }>(req);
+    } catch {
+      return json(res, 400, { error: 'The request body must be valid JSON.', code: 'invalid_input' });
+    }
+    if (typeof payload.text !== 'string') return json(res, 400, { error: 'A record is required.', code: 'invalid_input' });
+    const text = payload.text.trim();
+    if (text.length === 0 || text.length > KNOWLEDGE_EXTRACTION_MAX_CHARS) {
+      return json(res, 400, { error: `The record must contain 1–${KNOWLEDGE_EXTRACTION_MAX_CHARS} characters.`, code: 'invalid_input' });
+    }
+    if (growthRateLimited(req, 10, 60_000, 'knowledge')) {
+      return json(res, 429, { error: 'Too many knowledge extractions. Wait a minute before trying again.', code: 'rate_limited' });
+    }
+    const sourceType = typeof payload.sourceType === 'string' && payload.sourceType.trim() ? payload.sourceType.trim().slice(0, 40) : 'growth-record';
+    const sourceRecordId = typeof payload.sourceRecordId === 'string' ? payload.sourceRecordId.trim().slice(0, 128) : undefined;
+    const { config, reason } = resolveGrowthAiConfig(await growthAiSettings(req));
+    if (!config) return json(res, 503, { error: reason || 'AI is not configured.', code: 'ai_not_configured' });
+    try {
+      const result = await extractKnowledge(
+        { text, sourceType, sourceRecordId, knownEntities: knownEntityHints(payload.knownEntities) },
+        config
+      );
+      return json(res, 200, result);
+    } catch (error) {
+      if (error instanceof GrowthAiError) return json(res, error.status, { error: error.message, code: error.code });
+      return json(res, 502, { error: error instanceof Error ? error.message : 'Knowledge extraction failed.', code: 'ai_request_failed' });
     }
   }
   const scanMatch = url.pathname.match(/^\/api\/scans\/([0-9a-f-]+)$/);  if (scanMatch && req.method === 'GET') { const current=await session(req); if(!current)return json(res,401,{error:'Authentication required.'}); const scan=await getScan(scanMatch[1],current.githubId); return scan?json(res,200,scan):json(res,404,{error:'Scan not found.'}); }

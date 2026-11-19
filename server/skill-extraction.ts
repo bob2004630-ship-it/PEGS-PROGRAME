@@ -94,7 +94,18 @@ ${RUBRIC_RULES_EN}
 - A chip, board or platform (CH571F) is a skill when the report describes work done with it; score it from that work.
 - Score each skill from the sentence that mentions it. The same report can hold different levels: an entity named only while learning is 40, while an entity used inside a finished project is 85.
 - Reuse an existing skill name from KNOWN SKILLS when the report clearly refers to it, so the tree does not duplicate nodes. Otherwise create a new skill name.
-- CLASSIFY BY TAXONOMY, NOT BY SENTENCE ORDER. Set kind to one of: domain (a broad field), skill (a technique, construct, library, macro, protocol, tool or practice), platform (a chip, board or module), project (a named product or delivery).
+- CLASSIFY BY TAXONOMY, NOT BY SENTENCE ORDER. Set kind to one of:
+  skill — something the owner can DO and the report evidences (writing a driver, debugging timing, giving a talk). ONLY skill nodes are ability scores;
+  knowledge — a topic or body of knowledge studied (SPI protocol, compound interest, the French Revolution);
+  concept — a smaller idea inside a topic (CPOL, CPHA, pointers, recursion);
+  tool — software or instrument used (oscilloscope, Git, a compiler);
+  platform — a chip, board, MCU or online service (STM32F407, CH571F);
+  resource — a book, course, article or video;
+  practice — a deliberate exercise session;
+  outcome — a delivered result (finished a project, shipped a feature);
+  domain / project — a broad field or a named delivery.
+- NEVER label a concept, a tool, a chip/board, a book or a resource as "skill". "理解了 CPOL" is a concept; "用 STM32 驱动 OLED" makes STM32 and OLED platforms, and only the capability (e.g. SPI 驱动开发) may be a skill.
+- A concept still gets a score for its depth of understanding, but it will be excluded from the ability average. Prefer kind=skill only when the text shows doing, not just knowing.
 - Domain is a short technical field (e.g. "Backend", "Embedded", "Testing"). Reuse existing domain names when they fit.
 - parentPath is the taxonomy chain only, from the broadest field to the immediate parent, e.g. ["Embedded","RTOS","Protothreads"]. It must start with the domain. Never include the skill itself, and never list a cousin or a neighbour from the same sentence.
 - A platform (CH571F, ESP32) or a project is CONTEXT, not a category: it may sit under a field, but it must never be the parent of a technique. Put it in relatedTo instead.
@@ -104,7 +115,8 @@ ${RUBRIC_RULES_EN}
 - reason: one sentence quoting what in the report justifies the score.
 - evidenceQuote: an exact substring of the report (max 160 characters). Never paraphrase.
 - correctsPrevious: true only when the report explicitly revises an earlier ability claim ("actually I only know the basics"). Otherwise false.
-- Return 1 to ${SKILL_EXTRACTION_MAX_SKILLS} skills, strongest first. Do not repeat the same skill.
+- Return 0 to ${SKILL_EXTRACTION_MAX_SKILLS} skills, strongest first. Do not repeat the same skill.
+- ZERO SKILLS IS A VALID ANSWER: a note that only records a concept, a book passage or a definition with no practice evidence has no ability to score. Return {"summary":"…","skills":[]} instead of inventing a skill.
 - ${chinese ? 'The report is in Chinese: write summary, skill names, domains and reasons in Simplified Chinese (domain examples: 嵌入式, 编程语言, 工具链); keep evidenceQuote verbatim.' : 'Write every free-text field in the same language as the report.'}
 - Answer with JSON only, no markdown fences.
 
@@ -161,7 +173,13 @@ const KIND_ALIASES: Record<string, SkillNodeKind> = {
   domain: 'domain', field: 'domain', category: 'domain', area: 'domain', 领域: 'domain', 分类: 'domain', 方向: 'domain',
   platform: 'platform', chip: 'platform', mcu: 'platform', soc: 'platform', board: 'platform', 平台: 'platform', 芯片: 'platform', 单片机: 'platform', 开发板: 'platform',
   project: 'project', product: 'project', 项目: 'project', 产品: 'project',
-  skill: 'skill', concept: 'skill', tool: 'skill', technique: 'skill', 技能: 'skill', 知识点: 'skill', 技术: 'skill', 工具: 'skill'
+  skill: 'skill', ability: 'skill', technique: 'skill', 技能: 'skill', 能力: 'skill', 技术: 'skill',
+  concept: 'concept', idea: 'concept', term: 'concept', construct: 'concept', 概念: 'concept', 术语: 'concept', 知识点: 'concept',
+  knowledge: 'knowledge', topic: 'knowledge', subject: 'knowledge', 知识: 'knowledge', 主题: 'knowledge',
+  tool: 'tool', instrument: 'tool', software: 'tool', 工具: 'tool', 软件: 'tool', 仪器: 'tool',
+  resource: 'resource', book: 'resource', course: 'resource', article: 'resource', 资源: 'resource', 书籍: 'resource', 课程: 'resource',
+  practice: 'practice', exercise: 'practice', training: 'practice', 实践: 'practice', 练习: 'practice',
+  outcome: 'outcome', deliverable: 'outcome', 成果: 'outcome', 作品: 'outcome'
 };
 
 function parseKind(value: unknown, name: string): SkillNodeKind {
@@ -187,7 +205,8 @@ function taxonomyPath(
   const isNonParent = (entry: string): boolean => {
     const key = normalizeSkillName(entry);
     const mapped = kindByName.get(key);
-    if (mapped === 'platform' || mapped === 'project') return true;
+    // V0.6: only a skill/domain may own children; every other kind is context.
+    if (mapped && mapped !== 'skill' && mapped !== 'domain') return true;
     if (looksLikePlatformName(entry)) return true;
     // A scored skill from another field in the same sentence is a neighbour, not a parent.
     const entryDomain = domainByName.get(key);
@@ -218,8 +237,18 @@ export function normalizeSkillExtraction(raw: unknown): SkillExtraction & { adju
   }
   const body = raw as Record<string, unknown>;
   const rawSkills = body.skills ?? body.findings ?? body.items;
-  if (!Array.isArray(rawSkills) || rawSkills.length === 0) {
-    throw new GrowthAiError('ai_invalid_response', 'The model returned no skills.');
+  if (!Array.isArray(rawSkills)) {
+    throw new GrowthAiError('ai_invalid_response', 'The model response has no skills array.');
+  }
+  // V0.6: zero skills is a legitimate answer (a reading note or a concept with no
+  // practice evidence). Only a missing/malformed `skills` array is a failure.
+  if (rawSkills.length === 0) {
+    return {
+      summary: cleanText(body.summary ?? body.overview, 400),
+      skills: [],
+      rubricVersion: SKILL_RUBRIC_VERSION,
+      adjustedScores: 0
+    };
   }
 
   // Kinds of every entry first, so a platform named elsewhere in the answer can

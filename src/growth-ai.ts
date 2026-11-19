@@ -34,7 +34,7 @@ const copyEn = {
     'One record at a time, with the quoted evidence kept for audit. Findings stay pending until you confirm them, and nothing here changes skills or levels. The cross-record reading lives above.',
   detailLabel: 'SINGLE-RECORD ANALYSIS (EVIDENCE)',
   factsToggle: 'Evidence & basis',
-  emptyTitle: 'No analysis yet.',
+  emptyTitle: 'No analysis yet',
   emptyBody: 'Press AI ANALYZE on any record above. Requests are only sent when you ask for them.',
   recheck: 'RECHECK',
   export: 'EXPORT',
@@ -88,7 +88,7 @@ const copyEn = {
   errorInvalid: 'The model returned invalid structured JSON. The result was discarded.',
   errorRequest: 'The AI request failed: {detail}',
   errorRate: 'Too many analyses in a minute. Wait a moment and retry.',
-  errorInput: 'That record cannot be analysed (1–3,000 characters).',
+  errorInput: 'That record cannot be analysed (1–20,000 characters).',
   errorNetwork: 'The local API could not be reached.',
   errorName: 'Give the skill a name before saving.',
   errorSave: 'The decision could not be saved to this browser.',
@@ -103,7 +103,7 @@ const copyZh: Record<CopyKey, string> = {
   intro: '逐条记录分析，并保留可核查的证据原文；每条结论都需要你确认，这里不会修改技能或等级。综合性的成长洞察见上方。',
   detailLabel: '单条记录分析（证据级）',
   factsToggle: '证据与判定依据',
-  emptyTitle: '还没有分析结果。',
+  emptyTitle: '还没有分析结果',
   emptyBody: '在上方任意记录上点击「AI 分析」。只有你点击时才会发起请求，不会自动消耗额度。',
   recheck: '重新检测',
   export: '导出分析',
@@ -157,7 +157,7 @@ const copyZh: Record<CopyKey, string> = {
   errorInvalid: '模型返回的结构化 JSON 无效，本次结果已丢弃。',
   errorRequest: '调用模型失败：{detail}',
   errorRate: '一分钟内请求过多，请稍后再试。',
-  errorInput: '该记录无法分析（需 1–3000 字）。',
+  errorInput: '该记录无法分析（需 1–20000 字）。',
   errorNetwork: '无法连接到本地 API。',
   errorName: '保存前请填写技能名称。',
   errorSave: '判定结果无法保存到本地存储。',
@@ -229,7 +229,8 @@ async function requestAnalysis(content: string, category: string): Promise<Growt
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content, category }),
-      signal: AbortSignal.timeout(120_000)
+      // A long report is analysed in several server-side passes.
+      signal: AbortSignal.timeout(240_000)
     });
   } catch (error) {
     const timeout = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
