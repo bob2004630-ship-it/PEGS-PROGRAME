@@ -3,6 +3,7 @@ dist
 dist-server
 .pegs-worktrees
 .pegs-runtime
+scripts/launchers/archive
 .DS_Store
 *.log
 .playwright-cli
