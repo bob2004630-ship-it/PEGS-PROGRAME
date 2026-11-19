@@ -5,7 +5,8 @@
 ## 1. 当前状态
 
 - 产品版本：**V0.6.2**（统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
-- 代码基线：`refs/pegs/v0.6.2` = `e730164`。
+- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）。
+- 代码基线：`refs/pegs/v0.6.2` = `e730164`；`stable` 与 `dev` 当前都在 `15166b4`。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
   - `dev`：活跃开发，隔离数据。
@@ -43,7 +44,10 @@
 - 桌面 `PEGS Stable Stop` / `PEGS Dev Stop`
 - 或 `scripts\pegs-stop.ps1 -Mode stable|dev -ShowResult`
 
-首次创建桌面快捷方式：
+当前桌面已创建四个快捷方式：`PEGS Stable`、`PEGS Dev`、`PEGS Stable Stop`、`PEGS Dev Stop`。
+旧的 `PEGS` / `PEGS Stop` 保留未删。
+
+重新创建（例如换机器后）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .pegs-worktrees\dev\scripts\install-pegs-launcher.ps1
