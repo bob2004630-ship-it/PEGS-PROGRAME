@@ -4,13 +4,15 @@
 
 ## 1. 当前状态
 
-- 产品版本：**V0.6.2**（统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
-- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）。
-- 代码基线：`refs/pegs/v0.6.2` = `e730164`；`stable` 与 `dev` 当前都在 `c411c98`。
+- 产品版本：**V0.6.3**（版本基线归档；功能与 V0.6.2 相同：统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
+- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）+ `b6d87c9`（交接文档校正）。
+- 代码基线：`tag v0.6.3`；`stable` 与 `dev` 都指向该标签，用 `git rev-parse v0.6.3` 取确切值，不要在本文件里写死短哈希。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
   - `dev`：活跃开发，隔离数据。
   - `main`：原有工作分支，仍保留未提交的 V0.6.2 修改；**不要清理或覆盖**。
+  - `archive/pegs-deliverables-2026-11-19`：产品报告与离线渲染目录的归档分支，只读，不参与晋级。
+- 历史恢复点：`refs/pegs/v0.6.0` … `refs/pegs/v0.6.2` 全部保留，未覆盖。
 - 工作树：
   - `C:\Users\ZhouZK\devtree`（main，控制台，含 `.pegs-worktrees`）
   - `C:\Users\ZhouZK\devtree\.pegs-worktrees\stable`
@@ -101,6 +103,11 @@ powershell -File .pegs-worktrees\dev\scripts\pegs-rollback.ps1 -Mode stable -Com
 隔离验收使用临时数据目录和 5301/5302 端口，未触碰真实数据。结果见：
 `docs\engineering\ISOLATION-TEST.md`（在 dev 工作树和根目录各保留一份）。
 
+V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过，
+`npm run typecheck`、`npm run build` 通过；`%USERPROFILE%\PEGS\data\state.json`
+的 SHA-256 在提交前后一致。根目录的归档扫描确认：30 个「已修改」文件与 `dev`
+内容逐字节相同，20 个未跟踪文件已存在于 `dev`，均未重复提交。
+
 验收项：
 
 - 稳定版与开发版同时启动，端口和数据目录互不相同。
@@ -115,6 +122,8 @@ powershell -File .pegs-worktrees\dev\scripts\pegs-rollback.ps1 -Mode stable -Com
 - 不要把 `PEGS/data`、`.env`、API Key 加入 Git。
 - 不要删除 `%USERPROFILE%\PEGS` 下的 `manual-backups` 或 `.restore-old-*` 目录。
 - 不要切换或重置根目录 `main` 的未提交工作。
+- 不要把 `pegs-ux-eval-assets/`、`pegs-v06-assets/`、`PEGS-UX-Evaluation-*.html`
+  纳入 Git：里面是真实成长记录截图和引文。需要入库时先做脱敏副本。
 
 ## 8. 下一步
 

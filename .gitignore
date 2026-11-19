@@ -1,8 +1,20 @@
 node_modules
 dist
 dist-server
+.pegs-worktrees
+.pegs-runtime
 .DS_Store
 *.log
 .playwright-cli
 .env
 .env.local
+
+# 本地归档素材：不入库
+# .trae-html-share-packages/  分享包构建产物
+# pegs-ux-eval-assets/        真实成长记录截图（个人数据）
+# pegs-v06-assets/            V0.6 验收截图与验收数据（个人数据）
+# PEGS-UX-Evaluation-*.html   评测报告，引用真实记录原文
+.trae-html-share-packages/
+pegs-ux-eval-assets/
+pegs-v06-assets/
+PEGS-UX-Evaluation-*.html

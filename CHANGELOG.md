@@ -3,6 +3,26 @@
 All notable changes to PEGS are documented here. PEGS is an independent
 derivative of DEVTREE; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## 0.6.3 — 2026-11-19
+
+版本基线归档。本次只做 Git 版本管理，不改动业务功能、产品设计与真实数据。
+
+- 正式基线：`stable` 与 `dev` 快进到同一提交并打 `v0.6.3` 标签。此前 V0.6.0 / V0.6.1
+  仅以 `refs/pegs/v0.6.0`、`refs/pegs/v0.6.1` 快照引用形式存在，V0.6.2 为 `e730164`
+  已在分支历史内；三者全部保留，未覆盖。
+- `.gitignore` 加固：纳入 `.pegs-worktrees`、`.pegs-runtime`，避免把 worktree 的
+  `.git` 指针与运行时目录误入库；`PEGS Stable.cmd`、`PEGS Dev.cmd` 仍按工作树内
+  相对路径解析，未改动。
+- 根目录遗留成果审计：30 个「已修改」文件与 `dev` 内容逐字节一致（根目录检出的是
+  落后 4 个提交的 `main`），20 个未跟踪文件已存在于 `dev`，均属重复，不重复提交。
+- 归档分支 `archive/pegs-deliverables-2026-11-19`：收录产品报告
+  `PEGS_产品报告.html` 与离线渲染目录 `pegs-product-report/`。
+- 未纳入版本库并已加忽略规则：`pegs-ux-eval-assets/`、`pegs-v06-assets/`、
+  `PEGS-UX-Evaluation-2026-11-18.html` 含真实成长记录截图与引文；
+  `.trae-html-share-packages/` 为分享包构建产物。文件全部保留在磁盘。
+- 验收：`npm test` 102/102 通过，`npm run typecheck`、`npm run build` 通过；
+  `%USERPROFILE%\PEGS\data\state.json` 未改动。
+
 ## 0.5.0 — 2026-11-18
 
 Single-user, local-first persistence with incremental long-term AI memory.
