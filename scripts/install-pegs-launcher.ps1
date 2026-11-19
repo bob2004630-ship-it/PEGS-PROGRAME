@@ -65,3 +65,14 @@ $shortcut.Save()
 
 Write-Output "created=$path"
 Write-Output "desktop_entries=$((Get-ChildItem -Path $DesktopPath -Filter 'PEGS*.lnk' -File).Count)"
+
+# 3. Keep working dev/stop entries next to the archive in the control root, so
+#    the project tool folder holds everything that is no longer on the desktop.
+$toolDir = Join-Path $layout.ControlRoot 'scripts\launchers'
+$sourceDir = Join-Path $layout.WorktreeRoot 'stable\scripts\launchers'
+if (Test-Path $sourceDir) {
+  foreach ($file in Get-ChildItem -Path $sourceDir -Filter '*.cmd' -File) {
+    Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $toolDir $file.Name) -Force
+  }
+  Write-Output "tools=$toolDir"
+}
