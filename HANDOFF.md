@@ -1,0 +1,117 @@
+# PEGS 交接文档
+
+> 先读这里。本文件描述当前工程状态、隔离方式、启动方法、备份恢复流程和已知风险。
+
+## 1. 当前状态
+
+- 产品版本：**V0.6.2**（统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
+- 代码基线：`refs/pegs/v0.6.2` = `e730164`。
+- 分支：
+  - `stable`：可运行版本，生产构建，真实数据。
+  - `dev`：活跃开发，隔离数据。
+  - `main`：原有工作分支，仍保留未提交的 V0.6.2 修改；**不要清理或覆盖**。
+- 工作树：
+  - `C:\Users\ZhouZK\devtree`（main，控制台，含 `.pegs-worktrees`）
+  - `C:\Users\ZhouZK\devtree\.pegs-worktrees\stable`
+  - `C:\Users\ZhouZK\devtree\.pegs-worktrees\dev`
+- 基线验证：`npm test` = **102 通过 / 0 失败**；`npm run typecheck`、`npm run build` 通过。
+- 注意：旧启动器可能仍在 `127.0.0.1:5173` 运行（PID 27756）。新稳定版使用 4173，开发版使用 5174，不会抢占该端口。
+
+## 2. 运行矩阵
+
+| 项目 | 稳定版 Stable | 开发版 Dev |
+|---|---|---|
+| 代码 | `.pegs-worktrees\stable` (`stable`) | `.pegs-worktrees\dev` (`dev`) |
+| 端口 | 4173 | 5174 |
+| 服务 | 生产构建 `node dist-server/server/index.js` | Vite 开发服务器 |
+| 数据 | `%USERPROFILE%\PEGS\data` | `%USERPROFILE%\PEGS-dev\data` |
+| 进程 / 日志 | `%LOCALAPPDATA%\PEGS\stable` | `%LOCALAPPDATA%\PEGS-dev\dev` |
+| 浏览器缓存 | `%LOCALAPPDATA%\PEGS\browser-stable` | `%LOCALAPPDATA%\PEGS-dev\browser-dev` |
+| 备份 | `%USERPROFILE%\PEGS\manual-backups` | `%USERPROFILE%\PEGS-dev\manual-backups` |
+
+隔离是五层同时生效：工作树、进程、端口、数据目录、浏览器 profile。任何一个开发版故障都不会碰到稳定版的数据目录。
+
+## 3. 启动与停止
+
+在控制台根目录双击：
+
+- `PEGS Stable.cmd` 或桌面 `PEGS Stable`
+- `PEGS Dev.cmd` 或桌面 `PEGS Dev`
+
+停止：
+
+- 桌面 `PEGS Stable Stop` / `PEGS Dev Stop`
+- 或 `scripts\pegs-stop.ps1 -Mode stable|dev -ShowResult`
+
+首次创建桌面快捷方式：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .pegs-worktrees\dev\scripts\install-pegs-launcher.ps1
+```
+
+启动器会做四件事：检查端口、必要时构建稳定版、启动对应工作树、用独立浏览器 profile 打开页面。重复双击会复用已运行的服务，不会启动第二份。
+
+## 4. 备份、恢复、升级、回滚
+
+### 手动备份
+
+```powershell
+powershell -File .pegs-worktrees\dev\scripts\pegs-backup.ps1 -Mode stable -Label manual
+```
+
+输出备份目录、记录数、知识数、技能数和 revision。备份包含 `manifest.json` 与 `state.json` 的 SHA-256。
+
+### 恢复（破坏性，必须确认）
+
+```powershell
+powershell -File .pegs-worktrees\dev\scripts\pegs-restore.ps1 -Mode stable -BackupPath "C:\Users\ZhouZK\PEGS\manual-backups\..." -Confirm
+```
+
+恢复会先停止对应服务，做一次 `pre-restore` 安全备份，把当前数据目录移到 `<dataDir>.restore-old-<时间>`，再复制备份并校验记录数。旧目录不会删除。
+
+### 晋级 dev → stable
+
+```powershell
+powershell -File .pegs-worktrees\dev\scripts\pegs-upgrade.ps1 -Confirm
+```
+
+顺序：备份真实数据 → `stable` 干净检查 → `git merge --ff-only dev` → lockfile 变化时 `npm ci` → `npm test` → `npm run build` → 打 `stable-YYYYMMDD-HHmm` 标签。任一步失败会把代码 reset 回升级前的 commit，数据备份保留。
+
+### 代码回滚
+
+```powershell
+powershell -File .pegs-worktrees\dev\scripts\pegs-rollback.ps1 -Mode stable -Commit <sha> -Confirm
+```
+
+数据回滚用 `pegs-restore.ps1`，两者独立。
+
+## 5. 数据与缓存说明
+
+- 真实数据只在 `%USERPROFILE%\PEGS\data`；开发数据只在 `%USERPROFILE%\PEGS-dev\data`。
+- 稳定版从 4173 首次打开时，浏览器 localStorage 是新的，但页面会从服务端 `state.json` 水合已有记录、知识、技能和历史。
+- 旧 5173 的 localStorage 不会被迁移或删除；如仍需要旧缓存，可继续用旧服务，但它不属于新稳定版流程。
+- 服务端已有原子写入、滚动备份、损坏隔离和 revision 冲突合并；手动备份是额外的人类可读保险层。
+
+## 6. 验收记录
+
+隔离验收使用临时数据目录和 5301/5302 端口，未触碰真实数据。结果见：
+`docs\engineering\ISOLATION-TEST.md`（在 dev 工作树和根目录各保留一份）。
+
+验收项：
+
+- 稳定版与开发版同时启动，端口和数据目录互不相同。
+- 向两边各写入不同记录，互不出现。
+- 停止开发版后，稳定版仍可访问且记录数不变。
+- 开发版构建/启动失败不影响稳定版进程和真实数据。
+
+## 7. 禁止事项
+
+- 不要在 `stable` 工作树直接改代码或提交。
+- 不要在未备份、未确认时执行 restore 或 rollback。
+- 不要把 `PEGS/data`、`.env`、API Key 加入 Git。
+- 不要删除 `%USERPROFILE%\PEGS` 下的 `manual-backups` 或 `.restore-old-*` 目录。
+- 不要切换或重置根目录 `main` 的未提交工作。
+
+## 8. 下一步
+
+按产品报告中的优先级推进：语义去重、能力证据面板、周/月回顾、长文技能提取分段、完整导出、模型配置向导。每项先在 `dev` 完成并验证，再晋级 `stable`。

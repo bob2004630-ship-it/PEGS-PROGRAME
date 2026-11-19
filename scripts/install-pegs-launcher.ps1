@@ -1,9 +1,10 @@
 <#
-  Creates the desktop entry points for PEGS (V0.3.2).
+  Create the two desktop entry points (stable and dev) plus their stop entries.
 
-  Run once:  powershell -ExecutionPolicy Bypass -File scripts\install-pegs-launcher.ps1
-  It only writes two .lnk files on the current user's desktop; the project itself
-  is not modified and no data is touched.
+  Run once:
+    powershell -ExecutionPolicy Bypass -File scripts\install-pegs-launcher.ps1
+
+  The old single PEGS shortcut is left untouched; remove it manually if desired.
 #>
 [CmdletBinding()]
 param(
@@ -11,18 +12,24 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'pegs-common.ps1')
+
+$layout = Get-PegsLayout
+$stableRoot = Join-Path $layout.WorktreeRoot 'stable'
+$devRoot = Join-Path $layout.WorktreeRoot 'dev'
+$stableLaunch = Join-Path $stableRoot 'scripts\pegs-launch.ps1'
+$devLaunch = Join-Path $devRoot 'scripts\pegs-launch.ps1'
+$stableStop = Join-Path $stableRoot 'scripts\pegs-stop.ps1'
+$devStop = Join-Path $devRoot 'scripts\pegs-stop.ps1'
+
 if (-not $DesktopPath) { $DesktopPath = [Environment]::GetFolderPath('Desktop') }
-
-$launchScript = Join-Path $Root 'scripts\pegs-launch.ps1'
-$stopScript = Join-Path $Root 'scripts\pegs-stop.ps1'
-$icon = Join-Path $Root 'assets\pegs.ico'
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$icon = Join-Path $layout.ControlRoot 'assets\pegs.ico'
+if (-not (Test-Path $icon)) { $icon = $powershell }
 
-foreach ($required in @($launchScript, $stopScript, $powershell)) {
+foreach ($required in @($stableLaunch, $devLaunch, $stableStop, $devStop, $powershell)) {
   if (-not (Test-Path $required)) { throw "Missing required file: $required" }
 }
-if (-not (Test-Path $icon)) { $icon = $powershell }
 
 $shell = New-Object -ComObject WScript.Shell
 
@@ -31,7 +38,7 @@ function New-PegsShortcut([string]$Name, [string]$Script, [string]$Arguments, [s
   $shortcut = $shell.CreateShortcut($path)
   $shortcut.TargetPath = $powershell
   $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" $Arguments".Trim()
-  $shortcut.WorkingDirectory = $Root
+  $shortcut.WorkingDirectory = $layout.ControlRoot
   $shortcut.Description = $Description
   $shortcut.IconLocation = "$icon,0"
   $shortcut.WindowStyle = 7
@@ -39,8 +46,10 @@ function New-PegsShortcut([string]$Name, [string]$Script, [string]$Arguments, [s
   return $path
 }
 
-$startShortcut = New-PegsShortcut -Name 'PEGS' -Script $launchScript -Arguments '' -Description 'Open PEGS (personal growth system)'
-$stopShortcut = New-PegsShortcut -Name 'PEGS Stop' -Script $stopScript -Arguments '-ShowResult' -Description 'Stop the local PEGS server'
+$paths = @()
+$paths += New-PegsShortcut -Name 'PEGS Stable' -Script $stableLaunch -Arguments '-Mode stable' -Description 'PEGS stable (real data, port 4173)'
+$paths += New-PegsShortcut -Name 'PEGS Dev' -Script $devLaunch -Arguments '-Mode dev' -Description 'PEGS dev (isolated data, port 5174)'
+$paths += New-PegsShortcut -Name 'PEGS Stable Stop' -Script $stableStop -Arguments '-Mode stable -ShowResult' -Description 'Stop the PEGS stable server'
+$paths += New-PegsShortcut -Name 'PEGS Dev Stop' -Script $devStop -Arguments '-Mode dev -ShowResult' -Description 'Stop the PEGS dev server'
 
-Write-Output "start=$startShortcut"
-Write-Output "stop=$stopShortcut"
+$paths | ForEach-Object { Write-Output "created=$_" }
