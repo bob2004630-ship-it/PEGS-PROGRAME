@@ -27,7 +27,7 @@
 
 | 引用 | 指向 | 用途 |
 |---|---|---|
-| `tag v0.6.3` | `3fb902d`（`stable` / `dev` 在此之后仅追加文档提交） | 正式版本基线 |
+| `tag v0.6.3` | `3fb902d`（`stable` / `dev` 在此之后仅追加文档与启动入口调整） | 正式版本基线 |
 | `archive/pegs-deliverables-2026-11-19` | 基于 `v0.6.3` 的独立分支 | 产品报告与离线渲染目录 |
 | `refs/pegs/v0.6.0` … `refs/pegs/v0.6.2` | 历史快照 | 既有恢复点，永久保留 |
 
@@ -35,7 +35,7 @@
 
 | | 稳定版 | 开发版 |
 |---|---|---|
-| 启动器 | `PEGS Stable.cmd` / 桌面 `PEGS Stable` | `PEGS Dev.cmd` / 桌面 `PEGS Dev` |
+| 启动器 | 桌面 `PEGS`（唯一入口）/ `PEGS Stable.cmd` | `scripts\launchers\PEGS Dev.cmd` / `PEGS Dev.cmd` |
 | 服务 | 生产构建 `dist-server/server/index.js` | Vite 开发服务器 |
 | 端口 | 4173 | 5174 |
 | 数据目录 | `%USERPROFILE%\PEGS\data` | `%USERPROFILE%\PEGS-dev\data` |
@@ -45,11 +45,11 @@
 
 ## 日常流程
 
-1. 在 `.pegs-worktrees\dev` 中开发，启动 `PEGS Dev`。
+1. 在 `.pegs-worktrees\dev` 中开发，运行 `scripts\pegs-launch.ps1 -Mode dev`（或 `scripts\launchers\PEGS Dev.cmd`）。
 2. 运行 `npm test`、`npm run typecheck`、`npm run build`。
 3. 在 dev 中验证功能；确认真实数据没有变化。
-4. 桌面 `PEGS Stable Stop`，在 dev 工作树运行 `scripts\pegs-upgrade.ps1 -Confirm`。
-5. 启动 `PEGS Stable`，确认数据版本和记录数正常。
+4. 运行 `scripts\launchers\PEGS Stable Stop.cmd` 停止稳定版，在 dev 工作树运行 `scripts\pegs-upgrade.ps1 -Confirm`。
+5. 双击桌面 `PEGS`，确认数据版本和记录数正常。
 6. 如失败：代码用 `scripts\pegs-rollback.ps1`，数据用 `scripts\pegs-restore.ps1`。
 
 ## Definition of Done

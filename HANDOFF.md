@@ -5,8 +5,8 @@
 ## 1. 当前状态
 
 - 产品版本：**V0.6.3**（版本基线归档；功能与 V0.6.2 相同：统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
-- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）+ `b6d87c9`（交接文档校正）。
-- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 与 `dev` 在该标签之后追加了一次文档提交（远程备份记录），代码内容与标签完全一致。
+- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）+ `b6d87c9`（交接文档校正）+ `b2e51b5`（桌面入口精简为单一 `PEGS`）。
+- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 与 `dev` 当前都在 `b2e51b5`（该标签之后只有文档与启动入口调整，业务代码与标签一致）。
 - 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
@@ -37,26 +37,33 @@
 
 ## 3. 启动与停止
 
-在控制台根目录双击：
+桌面只有一个入口：**`PEGS`**，指向稳定版（真实数据，4173）。重复双击会复用已运行的稳定版服务，不会启动第二份。
 
-- `PEGS Stable.cmd` 或桌面 `PEGS Stable`
-- `PEGS Dev.cmd` 或桌面 `PEGS Dev`
+开发和停止入口不在桌面，统一放在项目工具目录：
 
-停止：
+| 入口 | 路径 |
+|---|---|
+| 开发版启动 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev.cmd` |
+| 停止稳定版 | `.pegs-worktrees\stable\scripts\launchers\PEGS Stable Stop.cmd` |
+| 停止开发版 | `.pegs-worktrees\dev\scripts\launchers\PEGS Dev Stop.cmd` |
+| 旧快捷方式 | `scripts\launchers\archive\`（从桌面移出，未删除，仍可双击） |
 
-- 桌面 `PEGS Stable Stop` / `PEGS Dev Stop`
-- 或 `scripts\pegs-stop.ps1 -Mode stable|dev -ShowResult`
+Agent 开发时直接在工作树内启动，不依赖桌面图标：
 
-当前桌面已创建四个快捷方式：`PEGS Stable`、`PEGS Dev`、`PEGS Stable Stop`、`PEGS Dev Stop`。
-旧的 `PEGS` / `PEGS Stop` 保留未删。
+```powershell
+.\.pegs-worktrees\dev\scripts\pegs-launch.ps1 -Mode dev
+.\.pegs-worktrees\dev\scripts\pegs-stop.ps1 -Mode dev -ShowResult
+```
 
-重新创建（例如换机器后）：
+控制台根目录的 `PEGS Stable.cmd` / `PEGS Dev.cmd` 仍可双击，作为备选入口。
+
+重新创建桌面入口（例如换机器后）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .pegs-worktrees\dev\scripts\install-pegs-launcher.ps1
 ```
 
-启动器会做四件事：检查端口、必要时构建稳定版、启动对应工作树、用独立浏览器 profile 打开页面。重复双击会复用已运行的服务，不会启动第二份。
+安装脚本幂等：只写同一个 `PEGS.lnk`，并把桌面上其他 `PEGS*.lnk` 移入归档目录，不会重新生成多个图标。启动器会做四件事：检查端口、必要时构建稳定版、启动对应工作树、用独立浏览器 profile 打开页面。
 
 ## 4. 备份、恢复、升级、回滚
 
@@ -116,6 +123,17 @@ V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过�
 - 停止开发版后，稳定版仍可访问且记录数不变。
 - 开发版构建/启动失败不影响稳定版进程和真实数据。
 
+### 单一桌面入口验收（2026-11-20）
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| 桌面 PEGS 图标数量 | 通过 | `PEGS.lnk` 1 个；Dev / Stop 等 5 个旧图标移入 `scripts\launchers\archive` |
+| 快捷方式指向 | 通过 | `pegs-launch.ps1 -Mode stable`，工作目录 `C:\Users\ZhouZK\devtree` |
+| 首次启动 | 通过 | 6.1 秒就绪，`url=http://127.0.0.1:4173/`，`dataDir=C:\Users\ZhouZK\PEGS\data` |
+| 重复双击幂等 | 通过 | 第二次 0.45 秒返回，PID 不变，`dist-server` 进程数为 1 |
+| 读取真实数据 | 通过 | API 返回 `records=2`、`treeNodes=2`，`dataDir` 指向真实目录 |
+| 停止后数据未变 | 通过 | 停止后 4173 无响应；`state.json` 修改时间与 SHA-256 前后一致 |
+
 ## 7. 禁止事项
 
 - 不要在 `stable` 工作树直接改代码或提交。
@@ -139,7 +157,7 @@ V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过�
 | 远程地址 | `https://github.com/bob2004630-ship-it/PEGS-PROGRAME.git` |
 | 可见性 | **私有**（匿名 API 返回 404，匿名 clone 被拒） |
 | 已推送引用 | `stable`、`dev` → `3fb902d`；`v0.6.3` → `3fb902d`（annotated，tag 对象 `6c7e14b`） |
-| 未推送引用 | `main`（`4ce7577`）、`archive/pegs-deliverables-2026-11-19`、`docs/pegs-independence` |
+| 未推送引用 | 本地 `stable` / `dev` 已到 `b2e51b5`（桌面入口精简）；`main`（`4ce7577`）、`archive/pegs-deliverables-2026-11-19`、`docs/pegs-independence` |
 | 远程默认分支 | 仍是 `main`（`4ce7577`），需在 GitHub 设置里改成 `stable`，尚未执行 |
 | origin | DevTree 原库 `LimaCxu/devtree`，未推送、未改动 |
 
