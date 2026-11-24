@@ -20,7 +20,7 @@ export const PEGS_STATE_VERSION = 4;
 export const PEGS_MEMORY_VERSION = 1;
 
 /** Hard caps so a runaway client cannot grow one JSON file without bound. */
-export const PEGS_STATE_MAX_RECORDS = 1000;
+export const PEGS_STATE_MAX_RECORDS = 20_000;
 export const PEGS_STATE_MAX_ANALYSES = 200;
 export const PEGS_STATE_MAX_INSIGHTS = 20;
 export const PEGS_STATE_MAX_REPORTS = 100;
@@ -51,7 +51,16 @@ export interface PegsRecord {
   /** V0.6.2: optional so every pre-existing record stays valid without migration. */
   title?: string;
   source?: 'learning' | 'ai-report' | 'other';
+  /** Experience calendar date (YYYY-MM-DD); distinct from createdAt when backdated. */
   date?: string;
+  /** Experience occurrence timestamp (ISO 8601), optional for backwards compatibility. */
+  occurredAt?: string;
+  /** Optional user-defined tags for filtering and search. */
+  tags?: string[];
+  /** Archive timestamp (ISO 8601) when manually archived; null/undefined when active. */
+  archivedAt?: string | null;
+  /** Last metadata update timestamp (e.g. archive/restore). */
+  updatedAt?: string;
 }
 
 export interface PegsGoal {

@@ -7,7 +7,7 @@
  * (SELECT / INSERT / DELETE behind the same three methods) without touching the UI.
  */
 
-import { syncGrowthRecords } from './pegs-sync.js';
+import { getAuthoritativeRecords, syncGrowthRecords } from './pegs-sync.js';
 
 export const GROWTH_STORAGE_KEY = 'pegs.growth.records.v1';
 export const GROWTH_SCHEMA_VERSION = 1;
@@ -18,8 +18,10 @@ export const GROWTH_SCHEMA_VERSION = 1;
  * `GROWTH_ANALYSIS_CHUNK_CHARS` on the server); this number is not a model limit.
  */
 export const GROWTH_CONTENT_MAX_LENGTH = 20_000;
-/** Hard cap so a single browser profile cannot exhaust the storage quota. */
-export const GROWTH_MAX_RECORDS = 1000;
+/** Hard cap allowing long-term multi-year accumulation (thousands of records). */
+export const GROWTH_MAX_RECORDS = 20_000;
+export const GROWTH_MAX_TAGS = 12;
+export const GROWTH_MAX_TAG_LENGTH = 32;
 
 export const GROWTH_CATEGORIES = ['learning', 'work', 'project', 'other'] as const;
 export type GrowthCategory = (typeof GROWTH_CATEGORIES)[number];
@@ -33,14 +35,22 @@ export interface GrowthRecord {
   id: string;
   content: string;
   category: GrowthCategory;
-  /** ISO 8601 timestamp. */
+  /** ISO 8601 creation timestamp. */
   createdAt: string;
   /** Optional user-facing title; older records simply have none. */
   title?: string;
   /** Auto-detected once, then editable. Missing on records saved before V0.6.2. */
   source?: GrowthRecordSource;
-  /** Calendar day (YYYY-MM-DD) shown in the timeline; createdAt keeps the clock time. */
+  /** Experience calendar day (YYYY-MM-DD); distinct from createdAt when backdated. */
   date?: string;
+  /** Experience occurrence ISO 8601 timestamp. */
+  occurredAt?: string;
+  /** Optional user-supplied tags. */
+  tags?: string[];
+  /** Manual archive timestamp (ISO 8601) when archived; null/undefined when active. */
+  archivedAt?: string | null;
+  /** Last metadata update timestamp (e.g. archive/restore). */
+  updatedAt?: string;
 }
 
 export interface GrowthRecordInput {
@@ -49,6 +59,7 @@ export interface GrowthRecordInput {
   title?: string;
   source?: GrowthRecordSource;
   date?: string;
+  tags?: string[] | string;
 }
 
 export type GrowthStorageStatus = 'ok' | 'empty' | 'corrupt' | 'unavailable';
@@ -143,6 +154,32 @@ function cleanDate(value: unknown): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(value.trim()) ? value.trim() : undefined;
 }
 
+function cleanIso(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const stamp = Date.parse(value);
+  return Number.isFinite(stamp) ? new Date(stamp).toISOString() : undefined;
+}
+
+export function normalizeGrowthTags(value: unknown): string[] | undefined {
+  const parts: string[] = Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : typeof value === 'string'
+      ? value.split(/[,，、;；\n]+/)
+      : [];
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const part of parts) {
+    const cleaned = part.replace(/\s+/g, ' ').trim().slice(0, GROWTH_MAX_TAG_LENGTH);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(cleaned);
+    if (tags.length >= GROWTH_MAX_TAGS) break;
+  }
+  return tags.length > 0 ? tags : undefined;
+}
+
 /** Reads a record of unknown shape and returns a clean copy, or null if unusable. */
 export function sanitizeGrowthRecord(value: unknown): GrowthRecord | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -158,8 +195,13 @@ export function sanitizeGrowthRecord(value: unknown): GrowthRecord | null {
   if (!Number.isFinite(timestamp)) return null;
   const iso = new Date(timestamp).toISOString();
   const title = cleanTitle(raw.title);
-  const date = cleanDate(raw.date) ?? iso.slice(0, 10);
-  return {
+  const occurredAt = cleanIso(raw.occurredAt);
+  const date = cleanDate(raw.date) ?? (occurredAt ? occurredAt.slice(0, 10) : iso.slice(0, 10));
+  const tags = normalizeGrowthTags(raw.tags);
+  const archivedAt = raw.archivedAt === null ? null : cleanIso(raw.archivedAt);
+  const updatedAt = cleanIso(raw.updatedAt);
+
+  const sanitized: GrowthRecord = {
     id,
     content,
     category: raw.category,
@@ -169,6 +211,11 @@ export function sanitizeGrowthRecord(value: unknown): GrowthRecord | null {
     source: isGrowthSource(raw.source) ? raw.source : detectGrowthSource(content),
     date
   };
+  if (occurredAt) sanitized.occurredAt = occurredAt;
+  if (tags) sanitized.tags = tags;
+  if (archivedAt !== undefined) sanitized.archivedAt = archivedAt;
+  if (updatedAt) sanitized.updatedAt = updatedAt;
+  return sanitized;
 }
 
 function newestFirst(left: GrowthRecord, right: GrowthRecord): number {
@@ -200,18 +247,24 @@ function isQuotaError(error: unknown): boolean {
 }
 
 /**
- * A chosen calendar day keeps today's clock time so the record lands in the right
- * place in the timeline; without a valid date the current instant is used.
+ * Experience occurrence timestamp: uses the chosen calendar day (preserving local
+ * clock time) while `createdAt` keeps the actual creation instant.
  */
-function createdAtFor(date?: string): string {
+function occurredAtFor(date?: string, now = new Date()): string {
   const day = cleanDate(date);
-  if (!day) return new Date().toISOString();
-  const now = new Date();
+  if (!day) return now.toISOString();
   const hours = String(now.getHours()).padStart(2, '0');
   const minutes = String(now.getMinutes()).padStart(2, '0');
   const seconds = String(now.getSeconds()).padStart(2, '0');
   const chosen = new Date(`${day}T${hours}:${minutes}:${seconds}`);
-  return Number.isFinite(chosen.getTime()) ? chosen.toISOString() : new Date().toISOString();
+  return Number.isFinite(chosen.getTime()) ? chosen.toISOString() : now.toISOString();
+}
+
+function localDateOf(now = new Date()): string {
+  const y = String(now.getFullYear());
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function newId(): string {
@@ -237,6 +290,7 @@ function quarantine(target: Storage, raw: string): void {
 
 export class LocalGrowthRepository implements GrowthRepository {
   private readonly key: string;
+  private memoryRecords: GrowthRecord[] | null = null;
 
   constructor(key: string = GROWTH_STORAGE_KEY) {
     this.key = key;
@@ -246,7 +300,7 @@ export class LocalGrowthRepository implements GrowthRepository {
     return this.read();
   }
 
-  async create(input: GrowthRecordInput): Promise<GrowthRecord> {
+  async create(input: GrowthRecordInput, now = new Date()): Promise<GrowthRecord> {
     const content = normalizeGrowthContent(input.content);
     const check = validateGrowthContent(content);
     if (!check.ok) throw new GrowthStorageError('invalid', `Growth content rejected: ${check.reason}`);
@@ -257,7 +311,10 @@ export class LocalGrowthRepository implements GrowthRepository {
       throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
     }
 
-    const createdAt = createdAtFor(input.date);
+    const createdAt = now.toISOString();
+    const occurredAt = occurredAtFor(input.date, now);
+    const date = cleanDate(input.date) ?? localDateOf(now);
+    const tags = normalizeGrowthTags(input.tags);
     const record: GrowthRecord = {
       id: newId(),
       content,
@@ -265,12 +322,38 @@ export class LocalGrowthRepository implements GrowthRepository {
       createdAt,
       title: cleanTitle(input.title),
       source: isGrowthSource(input.source) ? input.source : detectGrowthSource(content),
-      date: cleanDate(input.date) ?? createdAt.slice(0, 10)
+      date,
+      occurredAt
     };
+    if (tags) record.tags = tags;
     const next = [record, ...current.records].slice(0, GROWTH_MAX_RECORDS);
     this.write(next);
     syncGrowthRecords(next);
     return record;
+  }
+
+  async setArchive(id: string, archived: boolean, now = new Date()): Promise<GrowthRecord[]> {
+    const current = this.read();
+    if (current.status === 'unavailable') {
+      throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
+    }
+    const index = current.records.findIndex(record => record.id === id);
+    if (index < 0) return current.records;
+    const existing = current.records[index]!;
+    const isArchived = Boolean(existing.archivedAt);
+    if (isArchived === archived) return current.records;
+
+    const nowIso = now.toISOString();
+    const updated: GrowthRecord = {
+      ...existing,
+      archivedAt: archived ? nowIso : null,
+      updatedAt: nowIso
+    };
+    const next = [...current.records];
+    next[index] = updated;
+    this.write(next);
+    syncGrowthRecords(next);
+    return next;
   }
 
   async remove(id: string): Promise<GrowthRecord[]> {
@@ -302,16 +385,42 @@ export class LocalGrowthRepository implements GrowthRepository {
 
   /** Validates whatever is in storage; never throws. */
   private read(): GrowthLoadResult {
+    const serverRecords = this.key === GROWTH_STORAGE_KEY ? getAuthoritativeRecords() : null;
+    if (serverRecords) {
+      const records: GrowthRecord[] = [];
+      const seen = new Set<string>();
+      let dropped = 0;
+      for (const item of serverRecords) {
+        const record = sanitizeGrowthRecord(item);
+        if (!record || seen.has(record.id)) {
+          dropped += 1;
+          continue;
+        }
+        seen.add(record.id);
+        records.push(record);
+      }
+      records.sort(newestFirst);
+      this.memoryRecords = records;
+      return { records, status: records.length > 0 ? 'ok' : 'empty', dropped };
+    }
+
     const target = storage();
-    if (!target) return { records: [], status: 'unavailable', dropped: 0 };
+    if (!target) {
+      if (this.memoryRecords) return { records: this.memoryRecords, status: this.memoryRecords.length > 0 ? 'ok' : 'empty', dropped: 0 };
+      return { records: [], status: 'unavailable', dropped: 0 };
+    }
 
     let raw: string | null;
     try {
       raw = target.getItem(this.key);
     } catch {
+      if (this.memoryRecords) return { records: this.memoryRecords, status: this.memoryRecords.length > 0 ? 'ok' : 'empty', dropped: 0 };
       return { records: [], status: 'unavailable', dropped: 0 };
     }
-    if (raw === null || raw.trim() === '') return { records: [], status: 'empty', dropped: 0 };
+    if (raw === null || raw.trim() === '') {
+      if (this.memoryRecords) return { records: this.memoryRecords, status: this.memoryRecords.length > 0 ? 'ok' : 'empty', dropped: 0 };
+      return { records: [], status: 'empty', dropped: 0 };
+    }
 
     let parsed: unknown;
     try {
@@ -344,12 +453,17 @@ export class LocalGrowthRepository implements GrowthRepository {
       records.push(record);
     }
     records.sort(newestFirst);
+    this.memoryRecords = records;
     return { records, status: records.length > 0 ? 'ok' : 'empty', dropped };
   }
 
   private write(records: GrowthRecord[]): void {
+    this.memoryRecords = records;
     const target = storage();
-    if (!target) throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
+    if (!target) {
+      if (this.key === GROWTH_STORAGE_KEY && getAuthoritativeRecords() !== null) return;
+      throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
+    }
     const payload = JSON.stringify({
       version: GROWTH_SCHEMA_VERSION,
       updatedAt: new Date().toISOString(),
@@ -358,6 +472,7 @@ export class LocalGrowthRepository implements GrowthRepository {
     try {
       target.setItem(this.key, payload);
     } catch (error) {
+      if (this.key === GROWTH_STORAGE_KEY && getAuthoritativeRecords() !== null) return;
       throw new GrowthStorageError(
         isQuotaError(error) ? 'quota' : 'unavailable',
         'Growth records could not be written to localStorage'

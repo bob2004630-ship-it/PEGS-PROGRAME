@@ -411,6 +411,16 @@ class KnowledgeView {
       void this.analyseRecord(record.id, record.content, 'auto');
     });
     document.addEventListener('pegs:record-deleted', event => void this.handleRecordDeleted((event as CustomEvent<string>).detail));
+    document.addEventListener('pegs:select-knowledge', event => {
+      const entityId = (event as CustomEvent<string>).detail;
+      if (!entityId) return;
+      this.selectedId = entityId;
+      this.query = '';
+      this.typeFilter = 'all';
+      this.refs.search.value = '';
+      this.refs.typeFilter.value = 'all';
+      this.render();
+    });
     document.addEventListener('pegs:growth-changed', () => void this.refreshRecords());
     document.addEventListener('pegs:skilltree-changed', () => void this.refreshTree());
     document.addEventListener('devtree:localechange', () => {

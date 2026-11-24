@@ -14,7 +14,7 @@
  * in the tests.
  */
 
-import { PEGS_STATE_MAX_TOMBSTONES, type PegsGoal, type PegsState, type PegsTombstone } from './pegs-state.js';
+import { PEGS_STATE_MAX_RECORDS, PEGS_STATE_MAX_TOMBSTONES, type PegsGoal, type PegsState, type PegsTombstone } from './pegs-state.js';
 import {
   createEmptyTasksState,
   sanitizeTasksState,
@@ -172,6 +172,7 @@ export function mergeTasksStates(
 interface MinimalRecord {
   id: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 interface MinimalAnalysis {
@@ -192,9 +193,18 @@ function mergeRecords<T extends MinimalRecord>(server: T[], local: T[], tombston
   }
   for (const record of local) {
     if (tombstones.has(record.id)) continue;
-    if (!byId.has(record.id)) byId.set(record.id, record);
+    const existing = byId.get(record.id);
+    if (!existing) {
+      byId.set(record.id, record);
+      continue;
+    }
+    const localUpdated = Date.parse(record.updatedAt ?? record.createdAt);
+    const serverUpdated = Date.parse(existing.updatedAt ?? existing.createdAt);
+    if (Number.isFinite(localUpdated) && (!Number.isFinite(serverUpdated) || localUpdated > serverUpdated)) {
+      byId.set(record.id, record);
+    }
   }
-  return newestFirst([...byId.values()], record => record.createdAt, 1000);
+  return newestFirst([...byId.values()], record => record.createdAt, PEGS_STATE_MAX_RECORDS);
 }
 
 function mergeAnalyses<T extends MinimalAnalysis>(server: T[], local: T[], tombstones: ReadonlySet<string>): T[] {

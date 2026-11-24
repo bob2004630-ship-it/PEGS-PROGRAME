@@ -11,7 +11,15 @@ import { GROWTH_SKILL_KEYS } from '../shared/growth-analysis.js';
 import { extractSkills, SKILL_EXTRACTION_MAX_TEXT, type KnownSkillHint } from './skill-extraction.js';
 import { extractKnowledge, KNOWLEDGE_EXTRACTION_MAX_CHARS, type KnownEntityHint } from './knowledge-extraction.js';
 import { pegsStore, stateCounts } from './pegs-store.js';
-import type { PegsState } from '../shared/pegs-state.js';
+import type { PegsCategory, PegsState } from '../shared/pegs-state.js';
+import {
+  getGrowthRecordDetail,
+  normalizeArchiveScope,
+  normalizeDateField,
+  normalizePageSize,
+  queryGrowthArchive,
+  type GrowthSourceFilter
+} from '../shared/growth-archive.js';
 import { exportTasksPayload, importTasksPayload, TaskValidationError } from '../shared/tasks.js';
 import {
   GROWTH_GOAL_MAX_LENGTH,
@@ -243,6 +251,32 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     if (url.pathname === '/api/pegs/records') {
       if (req.method === 'GET') {
         const { state } = await pegsStore.readState();
+        if (url.searchParams.get('paged') === '1') {
+          const sourceParam = url.searchParams.get('source') ?? 'all';
+          const source: GrowthSourceFilter =
+            sourceParam === 'learning' || sourceParam === 'ai-report' || sourceParam === 'other'
+              ? sourceParam
+              : 'all';
+          const categoryParam = url.searchParams.get('category') ?? 'all';
+          const category: 'all' | PegsCategory =
+            categoryParam === 'learning' || categoryParam === 'work' || categoryParam === 'project' || categoryParam === 'other'
+              ? categoryParam
+              : 'all';
+          const result = queryGrowthArchive(state, {
+            archive: normalizeArchiveScope(url.searchParams.get('archive')),
+            source,
+            category,
+            dateField: normalizeDateField(url.searchParams.get('dateField')),
+            year: url.searchParams.get('year') ?? 'all',
+            month: url.searchParams.get('month') ?? 'all',
+            from: url.searchParams.get('from') ?? '',
+            to: url.searchParams.get('to') ?? '',
+            q: url.searchParams.get('q') ?? '',
+            page: Number(url.searchParams.get('page') ?? '1'),
+            pageSize: normalizePageSize(url.searchParams.get('pageSize'))
+          });
+          return json(res, 200, { ...result, updatedAt: state.updatedAt, revision: state.revision });
+        }
         return json(res, 200, { records: state.records, updatedAt: state.updatedAt, revision: state.revision });
       }
       if (req.method === 'PUT') {
@@ -259,6 +293,47 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           revision: outcome.revision
         });
       }
+    }
+    if (url.pathname === '/api/pegs/records/detail' && req.method === 'GET') {
+      const id = url.searchParams.get('id')?.trim();
+      if (!id) return json(res, 400, { error: 'Record id is required.' });
+      const { state } = await pegsStore.readState();
+      const detail = getGrowthRecordDetail(state, id);
+      if (!detail) return json(res, 404, { error: 'Growth record not found.' });
+      return json(res, 200, { ...detail, revision: state.revision });
+    }
+    if (url.pathname === '/api/pegs/records/archive' && req.method === 'POST') {
+      const payload = await body<{ id?: unknown; archived?: unknown }>();
+      const id = typeof payload?.id === 'string' ? payload.id.trim() : '';
+      if (!id || typeof payload?.archived !== 'boolean') {
+        return json(res, 400, { error: 'id and archived (boolean) are required.' });
+      }
+      const archivedFlag = payload.archived;
+      let targetRecord: PegsState['records'][number] | null = null;
+      const outcome = await checkedPatch(current => {
+        const idx = current.records.findIndex(r => r.id === id);
+        if (idx < 0) return {};
+        const currentRec = current.records[idx]!;
+        const nowIso = new Date().toISOString();
+        const updated = {
+          ...currentRec,
+          archivedAt: archivedFlag ? (currentRec.archivedAt || nowIso) : null,
+          updatedAt: nowIso
+        };
+        targetRecord = updated;
+        const nextRecords = [...current.records];
+        nextRecords[idx] = updated;
+        return { records: nextRecords };
+      });
+      const refused = conflict(outcome);
+      if (refused) return refused;
+      if (!outcome.ok) return;
+      if (!targetRecord) return json(res, 404, { error: 'Growth record not found.' });
+      return json(res, 200, {
+        record: targetRecord,
+        counts: stateCounts(outcome.state),
+        revision: outcome.revision
+      });
     }
     if (url.pathname === '/api/pegs/analyses') {
       if (req.method === 'GET') {

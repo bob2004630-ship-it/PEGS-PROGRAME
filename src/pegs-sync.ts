@@ -13,7 +13,7 @@
  * verbatim and kept under `backups/import-*.json` on disk.
  */
 
-import type { PegsGoal, PegsMemory, PegsState } from '../shared/pegs-state.js';
+import type { PegsGoal, PegsMemory, PegsRecord, PegsState } from '../shared/pegs-state.js';
 import { PEGS_STATE_VERSION, isPegsStateEmpty } from '../shared/pegs-state.js';
 import { createEmptyKnowledge, deleteKnowledgeEntity, type KnowledgeState } from '../shared/knowledge.js';
 import { createEmptyTasksState, sanitizeTasksState, type TasksState } from '../shared/tasks.js';
@@ -99,6 +99,7 @@ let revision = 0;
 let revisionKnown = false;
 let pendingWrites = 0;
 let authoritativeTasks: TasksState | null = null;
+let authoritativeRecords: PegsRecord[] | null = null;
 const retryQueue = new Map<string, () => Promise<void>>();
 const syncTracker = new PegsSyncStatusTracker();
 const tabId = Math.random().toString(36).slice(2);
@@ -269,9 +270,10 @@ function emptyLocalState(): PegsState {
 function importPayload(snapshot: LocalSnapshot): { state: PegsState; localStorage: Record<string, string | null> } {
   const tasksSource = authoritativeTasks ?? snapshot.tasks;
   const tasks = tasksSource ? sanitizeTasksState(tasksSource).state : createEmptyTasksState();
+  const records = authoritativeRecords ?? (snapshot.records.filter(validRecord) as PegsState['records']);
   const state: PegsState = {
     ...emptyLocalState(),
-    records: snapshot.records.filter(validRecord) as PegsState['records'],
+    records,
     analyses: snapshot.analyses.filter(validAnalysis) as PegsState['analyses'],
     insights: snapshot.insights.filter(validInsight) as PegsState['insights'],
     goal: toGoal(snapshot.goal),
@@ -353,6 +355,7 @@ function notifyDomains(): void {
 
 function writeLocalState(state: PegsState): void {
   authoritativeTasks = state.tasks ?? createEmptyTasksState();
+  authoritativeRecords = state.records ?? [];
   const target = storage();
   if (!target) return;
   const updatedAt = state.updatedAt || new Date().toISOString();
@@ -611,6 +614,7 @@ export async function hydratePegsFromServer(): Promise<HydrationResult> {
     if (isPegsStateEmpty(server)) {
       if (!snapshotHasData(snapshot)) {
         authoritativeTasks = server.tasks ?? createEmptyTasksState();
+        authoritativeRecords = server.records ?? [];
         revision = server.revision;
         revisionKnown = true;
         enabled = true;
@@ -675,7 +679,12 @@ interface PegsStateRead {
 
 /* ---------------- write mirrors ---------------- */
 
+export function getAuthoritativeRecords(): PegsRecord[] | null {
+  return authoritativeRecords;
+}
+
 export function syncGrowthRecords(records: unknown[]): void {
+  authoritativeRecords = records as PegsRecord[];
   enqueue('records', () => putDomain('/api/pegs/records', { records }));
 }
 
