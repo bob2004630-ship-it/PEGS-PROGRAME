@@ -1166,7 +1166,7 @@ let mounted = false;
 
 export function initGrowthInsight(): void {
   if (mounted) return;
-  const root = document.querySelector<HTMLElement>('#growth');
+  const root = document.querySelector<HTMLElement>('#memory') ?? document.querySelector<HTMLElement>('#growth');
   if (!root) return;
   mounted = true;
   new GrowthInsightView(root);

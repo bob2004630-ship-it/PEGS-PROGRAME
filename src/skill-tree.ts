@@ -40,6 +40,7 @@ import {
   type SkillReport,
   type SkillReportKind
 } from './skill-tree-store.js';
+import { navigateStudio } from './studio.js';
 
 const copyEn = {
   entry: 'SKILL TREE',
@@ -471,7 +472,7 @@ class SkillTreeView {
     this.refs.undo.addEventListener('click', () => void this.undo());
     this.refs.exportButton.addEventListener('click', () => void this.exportTree());
     this.refs.addReport.addEventListener('click', () => {
-      document.getElementById('growth')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      navigateStudio('growth');
       document.querySelector<HTMLTextAreaElement>('#growthContent')?.focus({ preventScroll: true });
     });
     this.refs.recheck.addEventListener('click', () => void this.loadConfig());

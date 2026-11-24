@@ -1,14 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="PEGS turns growth records and capability reports into one scored, living skill tree." />
-    <title>PEGS — Personal Engineer Growth System</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111820'/%3E%3Cpath d='M16 18h13c11 0 18 5 18 14S40 46 29 46H16V18Zm11 20c6 0 9-2 9-6s-3-6-9-6v12Z' fill='%2327d8d0'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <meta name="description" content="PEGS Growth Studio — 温暖、轻量、本地优先的个人成长工作室。" />
+    <title>PEGS Growth Studio — Personal Growth Workspace</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2324483D'/%3E%3Cpath d='M16 18h13c11 0 18 5 18 14S40 46 29 46H16V18Zm11 20c6 0 9-2 9-6s-3-6-9-6v12Z' fill='%23F8F7F2'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/runtime.css" />
     <link rel="stylesheet" href="/src/growth.css" />
@@ -18,88 +15,127 @@
     <link rel="stylesheet" href="/src/skill-map.css" />
     <link rel="stylesheet" href="/src/knowledge.css" />
     <link rel="stylesheet" href="/src/tasks.css" />
+    <link rel="stylesheet" href="/src/studio-tokens.css" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
     <header class="topbar">
-      <a class="brand" href="#" aria-label="PEGS home"><span class="brand-mark">P/</span> PEGS</a>
-      <div class="scan-state"><span class="pulse"></span> <span id="scanState" data-i18n="status.demo">DEMO INDEX</span> <span class="muted" id="scanTime" data-i18n="status.ready">READY</span></div>
-      <div class="top-actions"><button class="sync-state" id="syncState" type="button" data-state="synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="syncStateLabel"></span></button><a class="growth-entry" id="tasksEntry" href="#tasks" aria-label="Tasks"><span id="tasksEntryLabel">TASKS</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="knowledgeEntry" href="#knowledge" aria-label="Knowledge system"><span id="knowledgeEntryLabel">KNOWLEDGE</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
+      <div class="studio-brand-wrap">
+        <a class="brand" href="#overview" aria-label="PEGS home"><span class="brand-mark">P/</span> PEGS</a>
+        <span class="studio-badge" id="studioBadge">成长工作室</span>
+      </div>
+
+      <nav class="studio-nav" aria-label="Primary studio navigation">
+        <a class="studio-nav-btn" id="overviewEntry" data-studio-nav="overview" href="#overview" aria-current="page"><span data-studio-label>成长总览</span></a>
+        <a class="studio-nav-btn" id="growthEntry" data-studio-nav="growth" href="#growth"><span data-studio-label>成长记录</span></a>
+        <a class="studio-nav-btn" id="tasksEntry" data-studio-nav="tasks" href="#tasks"><span data-studio-label>我的任务</span></a>
+        <a class="studio-nav-btn" id="knowledgeEntry" data-studio-nav="knowledge" href="#knowledge"><span data-studio-label>知识图谱</span></a>
+        <a class="studio-nav-btn" id="skillsEntry" data-studio-nav="skills" href="#skills-studio"><span data-studio-label>能力树</span></a>
+        <a class="studio-nav-btn" id="memoryEntry" data-studio-nav="memory" href="#memory"><span data-studio-label>长期记忆</span></a>
+        <a class="studio-nav-btn" id="preferencesEntry" data-studio-nav="preferences" href="#preferences"><span data-studio-label>数据与偏好</span></a>
+      </nav>
+
+      <div class="top-actions">
+        <button class="sync-state" id="syncState" type="button" data-state="synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="syncStateLabel"></span></button>
+        <button class="language-toggle" id="languageToggle" type="button" aria-label="Switch language">EN</button>
+        <button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button>
+        <button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button>
+      </div>
     </header>
 
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow" data-i18n="hero.eyebrow">DEVELOPER PASSPORT / VERIFIED BY CODE</p>
-          <h1><span data-i18n="hero.line1">Your code becomes</span><br><em data-i18n="hero.line2">your skill tree</em></h1>
-          <p class="lede"><span data-i18n="hero.lede1">No self-reported skills. No vanity metrics.</span><br><span data-i18n="hero.lede2">Every level is verified by the code you ship.</span></p>
-          <div class="hero-actions">
-            <a class="primary-btn" id="heroLog" href="#growth"><span id="heroLogLabel">LOG A RECORD</span> <span>↗</span></a>
-            <button class="primary-btn" id="syncGithub" type="button" hidden><span data-i18n="action.connect">CONNECT GITHUB</span> <span>↗</span></button>
-            <button class="text-btn" id="explainBtn"><span data-i18n="action.scoring">HOW SCORING WORKS</span> <span>→</span></button>
-          </div>
-          <div class="connection-status" id="connectionStatus" data-state="checking" aria-live="polite" hidden>
-            <span class="connection-dot"></span>
-            <div><b id="connectionTitle" data-i18n="connection.checking.title">Checking local services…</b><small id="connectionDetail" data-i18n="connection.checking.detail">Reading your GitHub connection and latest scan.</small></div>
-            <button id="logoutButton" type="button" data-i18n="action.disconnect" hidden>DISCONNECT</button>
-          </div>
-        </div>
-
-        <div class="passport-card" aria-label="Developer passport" hidden>
-          <div class="passport-head">
-            <div><span class="tiny" data-i18n="passport.verified">VERIFIED DEVELOPER</span><strong id="passportName">LIAM<br>CHEN</strong></div>
-            <div class="passport-seal"><b id="overallLevel">31</b><span>LV</span></div>
-          </div>
-          <div class="role" data-i18n="passport.role">AI BACKEND ENGINEER</div>
-          <div class="xp-label"><span id="xpCurrent">0 XP</span><span id="xpNext">1,000</span></div>
-          <div class="xp"><i id="xpBar" style="width:0"></i></div>
-          <div class="passport-stats">
-            <div><span data-i18n="passport.top">TOP SKILL</span><b id="topSkill">PYTHON 92</b></div>
-            <div><span data-i18n="passport.repositories">REPOSITORIES</span><b id="repoCount">12 VERIFIED</b></div>
-          </div>
-          <div class="passport-actions" id="passportActions">
-            <button id="publishPassport" type="button" data-i18n="passport.publish">PUBLISH PASSPORT</button>
-            <button id="sharePassport" type="button" data-i18n="passport.copy" hidden>COPY LINK</button>
-          </div>
-          <div class="fingerprint" aria-hidden="true">⌁⌁⌁<br>⌁◉⌁<br>⌁⌁⌁</div>
-          <div class="verified"><span>◆</span> <span data-i18n="passport.seal">VERIFIED BY CODE</span></div>
-        </div>
-
-        <aside class="ov-card" id="overviewCard" aria-label="Growth overview"></aside>
-      </section>
-
-      <section class="workspace" id="tree">
-        <div class="section-heading">
-          <div><p class="eyebrow" data-i18n="tree.eyebrow">PERSONAL SKILL TREE / AI SCORED</p><h2 data-i18n="tree.title">What you actually practise</h2></div>
-          <div class="legend" id="treeLegend"></div>
-        </div>
-
-        <div class="tree-panel">
-          <div class="tree-toolbar">
-            <div class="tree-filters" id="treeFilters"></div>
-            <span class="tree-count" id="treeCount">0 SKILLS</span>
-          </div>
-          <div class="skill-map" id="skillMap" aria-live="polite">
-            <div class="skill-canvas" id="skillCanvas">
-              <svg class="links" id="skillLinks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <main class="studio-main">
+      <!-- 1. 成长总览 -->
+      <section class="studio-view studio-home" id="overview" data-studio-view="overview">
+        <div class="studio-home-main">
+          <div class="studio-welcome">
+            <p class="eyebrow" id="studioEyebrow">PEGS · 个人成长工作室</p>
+            <h1><span id="studioLine1">把每一次思考与行动，</span><br><em id="studioLine2">沉淀为可追溯的成长脉络</em></h1>
+            <p class="lede"><span id="studioLede1">在暖纸感的空间里安心写下记录、推进长期任务、梳理知识图谱。</span><br><span id="studioLede2">所有数据稳妥保存在本机，AI 分析只在你主动点击时运行。</span></p>
+            <div class="studio-quick-actions">
+              <a class="studio-btn-primary" id="heroLog" href="#growth"><span id="heroLogLabel">记录一条成长</span> <span aria-hidden="true">→</span></a>
+              <a class="studio-btn-accent" id="heroTask" href="#tasks"><span id="heroTaskLabel">管理任务</span> <span aria-hidden="true">→</span></a>
+              <button class="studio-btn-primary" id="syncGithub" type="button" hidden><span data-i18n="action.connect">CONNECT GITHUB</span> <span>↗</span></button>
+              <button class="studio-btn-ghost" id="explainBtn" type="button"><span data-i18n="action.scoring">评分规则</span></button>
+            </div>
+            <div class="connection-status" id="connectionStatus" data-state="checking" aria-live="polite" hidden>
+              <span class="connection-dot"></span>
+              <div><b id="connectionTitle" data-i18n="connection.checking.title">Checking local services…</b><small id="connectionDetail" data-i18n="connection.checking.detail">Reading your GitHub connection and latest scan.</small></div>
+              <button id="logoutButton" type="button" data-i18n="action.disconnect" hidden>DISCONNECT</button>
             </div>
           </div>
-          <div class="tree-empty" id="treeEmpty" hidden>
-            <b data-i18n="tree.emptyTitle">Your skill tree is waiting for its first record</b>
-            <p data-i18n="tree.emptyBody">Submit a learning experience or an AI capability report and skills will light up here.</p>
-            <a class="tree-empty-cta" href="#growth" data-i18n="tree.emptyCta">LOG A RECORD →</a>
+
+          <div id="studioHomeStreams"></div>
+        </div>
+
+        <div class="studio-home-aside">
+          <div class="passport-card" aria-label="Developer passport" hidden>
+            <div class="passport-head">
+              <div><span class="tiny" data-i18n="passport.verified">VERIFIED DEVELOPER</span><strong id="passportName">LIAM<br>CHEN</strong></div>
+              <div class="passport-seal"><b id="overallLevel">31</b><span>LV</span></div>
+            </div>
+            <div class="role" data-i18n="passport.role">AI BACKEND ENGINEER</div>
+            <div class="xp-label"><span id="xpCurrent">0 XP</span><span id="xpNext">1,000</span></div>
+            <div class="xp"><i id="xpBar" style="width:0"></i></div>
+            <div class="passport-stats">
+              <div><span data-i18n="passport.top">TOP SKILL</span><b id="topSkill">PYTHON 92</b></div>
+              <div><span data-i18n="passport.repositories">REPOSITORIES</span><b id="repoCount">12 VERIFIED</b></div>
+            </div>
+            <div class="passport-actions" id="passportActions">
+              <button id="publishPassport" type="button" data-i18n="passport.publish">PUBLISH PASSPORT</button>
+              <button id="sharePassport" type="button" data-i18n="passport.copy" hidden>COPY LINK</button>
+            </div>
+            <div class="fingerprint" aria-hidden="true">⌁⌁⌁<br>⌁◉⌁<br>⌁⌁⌁</div>
+            <div class="verified"><span>◆</span> <span data-i18n="passport.seal">VERIFIED BY CODE</span></div>
           </div>
-          <p class="map-hint" id="treeHint" data-i18n="tree.hint">SELECT A NODE TO SEE ITS SCORE AND SOURCES</p>
+
+          <aside class="ov-card" id="overviewCard" aria-label="Growth overview"></aside>
         </div>
       </section>
 
-      <section class="skilltree" id="skills" aria-labelledby="skillTreeTitle"></section>
+      <!-- 2. 成长记录 -->
+      <section class="studio-view growth" id="growth" data-studio-view="growth" aria-labelledby="growthTitle" hidden></section>
 
-      <section class="knowledge" id="knowledge" aria-labelledby="knowledgeTitle"></section>
+      <!-- 3. 我的任务 -->
+      <section class="studio-view tasks" id="tasks" data-studio-view="tasks" aria-labelledby="tasksTitle" hidden></section>
 
-      <section class="growth" id="growth" aria-labelledby="growthTitle"></section>
+      <!-- 4. 知识图谱 -->
+      <section class="studio-view knowledge" id="knowledge" data-studio-view="knowledge" aria-labelledby="knowledgeTitle" hidden></section>
 
-      <section class="tasks" id="tasks" aria-labelledby="tasksTitle"></section>
+      <!-- 5. 能力树 -->
+      <section class="studio-view skills-studio" id="skills-studio" data-studio-view="skills" hidden>
+        <section class="workspace" id="tree">
+          <div class="section-heading">
+            <div><p class="eyebrow" data-i18n="tree.eyebrow">PERSONAL SKILL TREE / AI SCORED</p><h2 data-i18n="tree.title">What you actually practise</h2></div>
+            <div class="legend" id="treeLegend"></div>
+          </div>
+
+          <div class="tree-panel">
+            <div class="tree-toolbar">
+              <div class="tree-filters" id="treeFilters"></div>
+              <span class="tree-count" id="treeCount">0 SKILLS</span>
+            </div>
+            <div class="skill-map" id="skillMap" aria-live="polite">
+              <div class="skill-canvas" id="skillCanvas">
+                <svg class="links" id="skillLinks" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+            </div>
+            <div class="tree-empty" id="treeEmpty" hidden>
+              <b data-i18n="tree.emptyTitle">Your skill tree is waiting for its first record</b>
+              <p data-i18n="tree.emptyBody">Submit a learning experience or an AI capability report and skills will light up here.</p>
+              <a class="tree-empty-cta" href="#growth" data-i18n="tree.emptyCta">LOG A RECORD →</a>
+            </div>
+            <p class="map-hint" id="treeHint" data-i18n="tree.hint">SELECT A NODE TO SEE ITS SCORE AND SOURCES</p>
+          </div>
+        </section>
+
+        <section class="skilltree" id="skills" aria-labelledby="skillTreeTitle"></section>
+      </section>
+
+      <!-- 6. 长期记忆 -->
+      <section class="studio-view memory-view" id="memory" data-studio-view="memory" hidden></section>
+
+      <!-- 7. 数据与偏好 -->
+      <section class="studio-view preferences-section" id="preferences" data-studio-view="preferences" hidden></section>
 
       <section class="quest-section" hidden aria-hidden="true">
         <div class="quest-label"><span data-i18n="quest.unlocked">NEW QUEST UNLOCKED</span><i></i></div>
@@ -148,7 +184,7 @@
       </section>
     </main>
 
-    <footer><a class="brand" href="#"><span class="brand-mark">P/</span> PEGS</a><p data-i18n="footer.slogan">RECORDS IN. SKILLS OUT.</p><span>© 2026 / BUILD 0.4</span></footer>
+    <footer><a class="brand" href="#overview"><span class="brand-mark">P/</span> PEGS</a><p data-i18n="footer.slogan">RECORDS IN. SKILLS OUT.</p><span>PEGS GROWTH STUDIO · V0.7.2</span></footer>
 
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
     <aside class="evidence-drawer" id="evidenceDrawer" aria-hidden="true">

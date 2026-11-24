@@ -8,6 +8,8 @@ import { initSkillMap } from './skill-map.js';
 import { initKnowledge } from './knowledge.js';
 import { initTasks } from './tasks.js';
 import { initOverview } from './overview.js';
+import { initStudio } from './studio.js';
+import { initPreferences } from './preferences.js';
 import { getSyncStatus, hydratePegsFromServer, retryPendingSync, subscribeSyncStatus } from './pegs-sync.js';
 import type { PegsSyncStatus } from '../shared/sync-status.js';
 
@@ -155,29 +157,9 @@ document.addEventListener('devtree:localechange', () => {
   if (latestSync) renderSyncBadge(latestSync);
 });
 
-// V0.6 fix: in-page navigation must always scroll, including when the hash is
-// unchanged (clicking "growth log" twice used to do nothing at all).
-function scrollToAnchor(hash: string): void {
-  const id = decodeURIComponent(hash.replace(/^#/, ''));
-  if (!id) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
-  const target = document.getElementById(id);
-  if (!target) return;
-  requestAnimationFrame(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-}
-window.addEventListener('hashchange', () => scrollToAnchor(location.hash));
-document.addEventListener('click', event => {
-  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
-  if (!link) return;
-  const href = link.getAttribute('href') ?? '';
-  if (href.length < 2 || !document.getElementById(href.slice(1))) return;
-  event.preventDefault();
-  if (location.hash !== href) history.replaceState(null, '', href);
-  scrollToAnchor(href);
-});
-if (location.hash) window.setTimeout(() => scrollToAnchor(location.hash), 60);
+// V0.7.2: Growth Studio navigation shell & 7-view router.
+initStudio();
+
 // V0.5: the local server owns the durable copy. Hydrate localStorage from it
 // (importing this browser's existing data once, when the server is still empty)
 // before any module mounts, so every screen reads the same history.
@@ -187,8 +169,7 @@ void (async () => {
     console.warn('[PEGS] local file store unavailable; using browser storage only.', hydration.error);
   }
   initGrowthRecords();
-  // V0.2.1: cross-record insight is the primary AI surface, so it mounts above the
-  // single-record evidence layer, which stays available as a secondary detail.
+  // V0.7.2: cross-record insight & long-term memory mount into the dedicated #memory view.
   initGrowthInsight();
   initGrowthAnalysis();
   // V0.6: the knowledge system reads its own graph; the skill tree below stays the
@@ -201,4 +182,5 @@ void (async () => {
   // V0.4: the original skill-graph component now renders live personal data.
   initSkillMap();
   initOverview();
+  initPreferences();
 })();

@@ -198,6 +198,11 @@ class SkillMapView {
       if (node) this.openDetail(node);
     });
     document.addEventListener('pegs:skilltree-changed', () => void this.load());
+    document.addEventListener('pegs:studio-view-changed', event => {
+      if ((event as CustomEvent<string>).detail === 'skills') {
+        requestAnimationFrame(() => this.renderNodes());
+      }
+    });
     document.addEventListener('devtree:localechange', () => {
       this.renderLegend();
       this.renderFilters();
