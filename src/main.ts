@@ -6,6 +6,7 @@ import { initGrowthAnalysis } from './growth-ai.js';
 import { initSkillTree } from './skill-tree.js';
 import { initSkillMap } from './skill-map.js';
 import { initKnowledge } from './knowledge.js';
+import { initTasks } from './tasks.js';
 import { initOverview } from './overview.js';
 import { getSyncStatus, hydratePegsFromServer, retryPendingSync, subscribeSyncStatus } from './pegs-sync.js';
 import type { PegsSyncStatus } from '../shared/sync-status.js';
@@ -193,6 +194,8 @@ void (async () => {
   // V0.6: the knowledge system reads its own graph; the skill tree below stays the
   // only place where abilities are scored.
   initKnowledge();
+  // V0.7.1: long-term task management, history archive, and statistics.
+  initTasks();
   // V0.3: the auto-growing personal skill tree, fed by reports and records.
   initSkillTree();
   // V0.4: the original skill-graph component now renders live personal data.

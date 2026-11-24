@@ -30,6 +30,7 @@ import { sanitizeInsightRecord } from '../src/growth-insight-store.js';
 import type { SkillTree } from '../shared/skill-tree.js';
 import { sanitizeReport, sanitizeTree } from '../src/skill-tree-store.js';
 import { deleteKnowledgeEntity, pruneKnowledgeRecord, sanitizeKnowledgeState } from '../shared/knowledge.js';
+import { sanitizeTasksState } from '../shared/tasks.js';
 import {
   PEGS_BACKUP_LIMIT,
   PEGS_MEMORY_HISTORY_LIMIT,
@@ -59,6 +60,9 @@ import {
   type PegsTombstone
 } from '../shared/pegs-state.js';
 
+export const PEGS_DAILY_BACKUP_LIMIT = 30;
+export const PEGS_MONTHLY_BACKUP_LIMIT = 24;
+
 export type PegsStateStatus = 'ok' | 'empty' | 'corrupt' | 'recovered';
 
 export interface PegsStateRead {
@@ -86,6 +90,8 @@ export interface PegsStateCounts {
   treeNodes: number;
   knowledgeEntities: number;
   knowledgeRelations: number;
+  tasks: number;
+  taskEvents: number;
 }
 
 export interface PegsImportResult {
@@ -232,6 +238,7 @@ export function normalizePegsState(value: unknown): { state: PegsState; dropped:
     Array.isArray(raw.insights) ||
     Array.isArray(raw.reports) ||
     isRecord(raw.skills) ||
+    isRecord(raw.tasks) ||
     'goal' in raw;
   if (!recognized) {
     return { state: createEmptyState(), dropped: 0, recognized: false };
@@ -241,8 +248,10 @@ export function normalizePegsState(value: unknown): { state: PegsState; dropped:
 
   const deletedRecords = normalizeTombstones(raw.deletedRecords);
   const deletedKnowledge = normalizeTombstones(raw.deletedKnowledge);
+  const deletedTasks = normalizeTombstones(raw.deletedTasks);
   const deletedRecordIds = new Set(deletedRecords.map(entry => entry.id));
   const deletedKnowledgeIds = new Set(deletedKnowledge.map(entry => entry.id));
+  const deletedTaskIds = new Set(deletedTasks.map(entry => entry.id));
 
   const records: PegsRecord[] = [];
   const recordIds = new Set<string>();
@@ -305,6 +314,17 @@ export function normalizePegsState(value: unknown): { state: PegsState; dropped:
   for (const entry of deletedKnowledge) knowledge = deleteKnowledgeEntity(knowledge, entry.id);
   for (const id of deletedRecordIds) knowledge = pruneKnowledgeRecord(knowledge, id);
 
+  const tasksResult = sanitizeTasksState(raw.tasks);
+  dropped += tasksResult.dropped;
+  const tasks =
+    deletedTaskIds.size > 0
+      ? {
+          ...tasksResult.state,
+          tasks: tasksResult.state.tasks.filter(task => !deletedTaskIds.has(task.id)),
+          events: tasksResult.state.events.filter(event => !deletedTaskIds.has(event.taskId))
+        }
+      : tasksResult.state;
+
   return {
     state: {
       version: Number.isFinite(Number(raw.version)) ? Number(raw.version) : PEGS_STATE_VERSION,
@@ -316,8 +336,10 @@ export function normalizePegsState(value: unknown): { state: PegsState; dropped:
       insights,
       skills: skillsResult.skills,
       knowledge,
+      tasks,
       deletedRecords,
-      deletedKnowledge
+      deletedKnowledge,
+      deletedTasks
     },
     dropped,
     recognized: true
@@ -366,7 +388,9 @@ export function stateCounts(state: PegsState): PegsStateCounts {
     snapshots: state.skills.snapshots.length,
     treeNodes: state.skills.tree?.nodes.length ?? 0,
     knowledgeEntities: state.knowledge?.entities.length ?? 0,
-    knowledgeRelations: state.knowledge?.relations.length ?? 0
+    knowledgeRelations: state.knowledge?.relations.length ?? 0,
+    tasks: state.tasks?.tasks.length ?? 0,
+    taskEvents: state.tasks?.events.length ?? 0
   };
 }
 
@@ -424,7 +448,12 @@ export class PegsFileStore {
   /** One promise chain: every mutation is applied in order, never concurrently. */
   private chain: Promise<void> = Promise.resolve();
 
-  constructor(dir?: string, private readonly backupLimit = PEGS_BACKUP_LIMIT) {
+  constructor(
+    dir?: string,
+    private readonly backupLimit = PEGS_BACKUP_LIMIT,
+    private readonly dailyBackupLimit = PEGS_DAILY_BACKUP_LIMIT,
+    private readonly monthlyBackupLimit = PEGS_MONTHLY_BACKUP_LIMIT
+  ) {
     this.explicitDir = dir;
   }
 
@@ -505,6 +534,7 @@ export class PegsFileStore {
       // writes cannot resurrect them.
       let deletedRecords = mergeTombstones(current.state.deletedRecords, candidate.deletedRecords ?? []);
       let deletedKnowledge = mergeTombstones(current.state.deletedKnowledge, candidate.deletedKnowledge ?? []);
+      let deletedTasks = mergeTombstones(current.state.deletedTasks, candidate.deletedTasks ?? []);
       if (next.records !== undefined) {
         const incoming = new Set(candidate.records.map(record => record.id));
         for (const record of current.state.records) {
@@ -526,8 +556,22 @@ export class PegsFileStore {
           entities: candidate.knowledge.entities.filter(entity => !blocked.has(entity.id))
         };
       }
+      if (next.tasks !== undefined) {
+        const incoming = new Set(candidate.tasks.tasks.map(task => task.id));
+        for (const task of current.state.tasks.tasks) {
+          if (!incoming.has(task.id)) deletedTasks.push({ id: task.id, at: new Date().toISOString() });
+        }
+        deletedTasks = mergeTombstones(deletedTasks, []);
+        const blocked = new Set(deletedTasks.map(entry => entry.id));
+        candidate.tasks = {
+          ...candidate.tasks,
+          tasks: candidate.tasks.tasks.filter(task => !blocked.has(task.id)),
+          events: candidate.tasks.events.filter(event => !blocked.has(event.taskId))
+        };
+      }
       candidate.deletedRecords = mergeTombstones(deletedRecords, candidate.deletedRecords ?? []);
       candidate.deletedKnowledge = mergeTombstones(deletedKnowledge, candidate.deletedKnowledge ?? []);
+      candidate.deletedTasks = mergeTombstones(deletedTasks, candidate.deletedTasks ?? []);
       const written = await this.writeStateLocked(candidate);
       return { conflict: false, state: written, revision: written.revision };
     });
@@ -634,7 +678,8 @@ export class PegsFileStore {
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const previousVersion = Number(parsed.version);
       const hadKnowledge = Boolean(parsed.knowledge);
-      if (Number.isFinite(previousVersion) && previousVersion >= PEGS_STATE_VERSION && hadKnowledge) return;
+      const hadTasks = Boolean(parsed.tasks);
+      if (Number.isFinite(previousVersion) && previousVersion >= PEGS_STATE_VERSION && hadKnowledge && hadTasks) return;
       const note = {
         app: 'PEGS',
         kind: 'state-migration',
@@ -642,6 +687,7 @@ export class PegsFileStore {
         fromVersion: Number.isFinite(previousVersion) ? previousVersion : null,
         toVersion: PEGS_STATE_VERSION,
         knowledgeAdded: !hadKnowledge,
+        tasksAdded: !hadTasks,
         counts: stateCounts(state),
         note: 'Additive migration: existing ids, scores, sources and history are preserved.'
       };
@@ -659,7 +705,13 @@ export class PegsFileStore {
     await atomicWrite(corruptFile, raw);
     await this.pruneBackups('state.corrupt');
 
-    for (const file of await this.backupFiles('state')) {
+    const candidates = [
+      ...(await this.backupFiles('state')),
+      ...(await this.backupFiles('daily')),
+      ...(await this.backupFiles('monthly')),
+      ...(await this.backupFiles('yearly'))
+    ];
+    for (const file of candidates) {
       try {
         const backupRaw = await fs.readFile(file, 'utf8');
         const normalized = normalizePegsState(JSON.parse(backupRaw));
@@ -679,7 +731,7 @@ export class PegsFileStore {
     return { state: createEmptyState(), status: 'corrupt', dropped: 0, dataDir: this.dataDir };
   }
 
-  private async backupCurrentState(): Promise<string | null> {
+  private async backupCurrentState(now = new Date()): Promise<string | null> {
     let raw: string;
     try {
       raw = await fs.readFile(this.statePath, 'utf8');
@@ -689,8 +741,35 @@ export class PegsFileStore {
     }
     const file = path.join(this.backupsDir, `state-${stamp()}.json`);
     await atomicWrite(file, raw);
-    await this.pruneBackups('state');
+    await this.pruneBackups('state', this.backupLimit);
+
+    // Tiered long-term retention: recent daily snapshots, long-term monthly
+    // snapshots, and permanent yearly recovery points (never auto-pruned).
+    const year = String(now.getFullYear());
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const dailyFile = path.join(this.backupsDir, `daily-${year}-${month}-${day}.json`);
+    const monthlyFile = path.join(this.backupsDir, `monthly-${year}-${month}.json`);
+    const yearlyFile = path.join(this.backupsDir, `yearly-${year}.json`);
+
+    const dailyExisted = await fs.access(dailyFile).then(() => true, () => false);
+    await atomicWrite(dailyFile, raw);
+    if (!dailyExisted || !(await fs.access(monthlyFile).then(() => true, () => false))) {
+      await atomicWrite(monthlyFile, raw);
+    }
+    if (!dailyExisted || !(await fs.access(yearlyFile).then(() => true, () => false))) {
+      await atomicWrite(yearlyFile, raw);
+    }
+    await this.enforceBackupRetention();
     return file;
+  }
+
+  /** Prunes rolling, daily, and monthly backups while preserving yearly points indefinitely. */
+  async enforceBackupRetention(): Promise<void> {
+    await this.pruneBackups('state', this.backupLimit);
+    await this.pruneBackups('daily', this.dailyBackupLimit);
+    await this.pruneBackups('monthly', this.monthlyBackupLimit);
+    // Yearly recovery points (`yearly-YYYY.json`) are intentionally never auto-deleted.
   }
 
   private async backupFiles(prefix: string): Promise<string[]> {
@@ -707,9 +786,10 @@ export class PegsFileStore {
       .map(name => path.join(this.backupsDir, name));
   }
 
-  private async pruneBackups(prefix: string): Promise<void> {
+  private async pruneBackups(prefix: string, limit = this.backupLimit): Promise<void> {
+    if (limit <= 0) return;
     const files = await this.backupFiles(prefix);
-    for (const file of files.slice(this.backupLimit)) await fs.rm(file, { force: true });
+    for (const file of files.slice(limit)) await fs.rm(file, { force: true });
   }
 
   /* ---------------- long-term memory ---------------- */

@@ -215,7 +215,8 @@ test('a V0.5 state file migrates additively: ids, scores and history survive', a
   assert.ok(backups.some(name => name.startsWith('migration-')), 'the migration is recorded');
 
   const written = JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8')) as Record<string, unknown>;
-  assert.equal(written.version, 3, 'V0.6.1 writes the revision-aware state version');
+  assert.equal(written.version, 4, 'V0.7.1 writes the latest additive state version');
+  assert.ok(Array.isArray((written.tasks as { tasks: unknown[] })?.tasks), 'additive tasks state is initialized');
   const nodes = (written.skills as { tree: { nodes: Array<{ id: string; score: number }> } }).tree.nodes;
   assert.equal(nodes.find(node => node.id === 'sk_rtos_legacy')?.score, 75);
   await fs.rm(dir, { recursive: true, force: true });

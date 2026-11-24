@@ -14,8 +14,9 @@ import type { GrowthAnalysis } from './growth-analysis.js';
 import type { GrowthInsightRecord } from './growth-insight.js';
 import { createEmptyKnowledge, KNOWLEDGE_MAX_ENTITIES, KNOWLEDGE_MAX_RELATIONS, type KnowledgeState } from './knowledge.js';
 import type { SkillTree } from './skill-tree.js';
+import { createEmptyTasksState, type TasksState } from './tasks.js';
 
-export const PEGS_STATE_VERSION = 3;
+export const PEGS_STATE_VERSION = 4;
 export const PEGS_MEMORY_VERSION = 1;
 
 /** Hard caps so a runaway client cannot grow one JSON file without bound. */
@@ -121,10 +122,17 @@ export interface PegsState {
    * an empty graph on read, so a V0.5 file opens unchanged.
    */
   knowledge: KnowledgeState;
+  /**
+   * V0.7.1: long-term tasks and their state-transition audit events.
+   * Additive field: older state.json files initialize empty tasks on read.
+   */
+  tasks: TasksState;
   /** Deleted growth record ids; the server filters them from every write. */
   deletedRecords: PegsTombstone[];
   /** Deleted knowledge entity ids; same protection for manual curation. */
   deletedKnowledge: PegsTombstone[];
+  /** Permanently deleted task ids (soft-deleted tasks remain in tasks.tasks). */
+  deletedTasks: PegsTombstone[];
 }
 
 /**
@@ -185,8 +193,10 @@ export function createEmptyState(now = new Date()): PegsState {
     insights: [],
     skills: createEmptySkillsState(),
     knowledge: createEmptyKnowledge(now.toISOString()),
+    tasks: createEmptyTasksState(now.toISOString()),
     deletedRecords: [],
-    deletedKnowledge: []
+    deletedKnowledge: [],
+    deletedTasks: []
   };
 }
 
@@ -199,6 +209,7 @@ export function isPegsStateEmpty(state: PegsState): boolean {
     state.goal === null &&
     state.skills.reports.length === 0 &&
     !state.skills.tree?.nodes.length &&
-    (state.knowledge?.entities.length ?? 0) === 0
+    (state.knowledge?.entities.length ?? 0) === 0 &&
+    (state.tasks?.tasks.length ?? 0) === 0
   );
 }

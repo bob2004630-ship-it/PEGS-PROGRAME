@@ -12,6 +12,7 @@ import { extractSkills, SKILL_EXTRACTION_MAX_TEXT, type KnownSkillHint } from '.
 import { extractKnowledge, KNOWLEDGE_EXTRACTION_MAX_CHARS, type KnownEntityHint } from './knowledge-extraction.js';
 import { pegsStore, stateCounts } from './pegs-store.js';
 import type { PegsState } from '../shared/pegs-state.js';
+import { exportTasksPayload, importTasksPayload, TaskValidationError } from '../shared/tasks.js';
 import {
   GROWTH_GOAL_MAX_LENGTH,
   GROWTH_INSIGHT_MAX_CHARS,
@@ -126,7 +127,7 @@ function appUrl(req:IncomingMessage){return resolveAppUrl(req)}
 function session(req: IncomingMessage) { return getSession(cookies(req)[COOKIE]); }
 async function rawBody(req:IncomingMessage,limit=2_000_000):Promise<Buffer>{const chunks:Buffer[]=[];let size=0;for await(const chunk of req){const value=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=value.length;if(size>limit)throw new Error(`Request body exceeds the ${Math.round(limit/1_000_000)} MB limit.`);chunks.push(value)}return Buffer.concat(chunks)}
 async function jsonBody<T>(req:IncomingMessage):Promise<T>{const body=await rawBody(req);return JSON.parse(body.toString('utf8')||'{}') as T}
-async function pegsJsonBody<T>(req:IncomingMessage):Promise<T>{const body=await rawBody(req,8_000_000);return JSON.parse(body.toString('utf8')||'{}') as T}
+async function pegsJsonBody<T>(req:IncomingMessage):Promise<T>{const body=await rawBody(req,32_000_000);return JSON.parse(body.toString('utf8')||'{}') as T}
 
 /**
  * PEGS is a single-user local application: its data endpoints only answer a
@@ -366,6 +367,73 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
           counts: stateCounts(outcome.state),
           revision: outcome.revision
         });
+      }
+    }
+    if (url.pathname === '/api/pegs/tasks') {
+      if (req.method === 'GET') {
+        const { state } = await pegsStore.readState();
+        return json(res, 200, { tasks: state.tasks, updatedAt: state.updatedAt, revision: state.revision });
+      }
+      if (req.method === 'PUT') {
+        const payload = await body<Record<string, unknown>>();
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+          return json(res, 400, { error: 'tasks must be an object.' });
+        }
+        const tasks = 'tasks' in payload && !Array.isArray(payload.tasks) ? payload.tasks : payload;
+        if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) {
+          return json(res, 400, { error: 'tasks must be an object.' });
+        }
+        const outcome = await checkedPatch(() => ({ tasks: tasks as PegsState['tasks'] }));
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          tasks: outcome.state.tasks,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      }
+    }
+    if (url.pathname === '/api/pegs/tasks/export' && req.method === 'GET') {
+      const { state } = await pegsStore.readState();
+      return json(res, 200, exportTasksPayload(state.tasks));
+    }
+    if (url.pathname === '/api/pegs/tasks/import' && req.method === 'POST') {
+      const payload = await body<unknown>();
+      if (payload === null) return json(res, 400, { error: 'The tasks import payload must be valid JSON.' });
+      try {
+        let importStats: {
+          importedCount: number;
+          updatedCount: number;
+          skippedCount: number;
+          invalidCount: number;
+          eventsAdded: number;
+        } = { importedCount: 0, updatedCount: 0, skippedCount: 0, invalidCount: 0, eventsAdded: 0 };
+        const outcome = await checkedPatch(current => {
+          const result = importTasksPayload(current.tasks, payload);
+          importStats = {
+            importedCount: result.importedCount,
+            updatedCount: result.updatedCount,
+            skippedCount: result.skippedCount,
+            invalidCount: result.invalidCount,
+            eventsAdded: result.eventsAdded
+          };
+          return { tasks: result.state };
+        });
+        const refused = conflict(outcome);
+        if (refused) return refused;
+        if (!outcome.ok) return;
+        return json(res, 200, {
+          tasks: outcome.state.tasks,
+          ...importStats,
+          counts: stateCounts(outcome.state),
+          revision: outcome.revision
+        });
+      } catch (error) {
+        if (error instanceof TaskValidationError) {
+          return json(res, 400, { error: error.message });
+        }
+        throw error;
       }
     }
     if (url.pathname === '/api/pegs/memory' && req.method === 'GET') {

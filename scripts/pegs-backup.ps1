@@ -21,13 +21,17 @@ $config = Get-PegsConfig -Mode $Mode
 function Get-StateSummary([string]$StatePath) {
   if (-not (Test-Path $StatePath)) { return $null }
   try {
-    $state = Get-Content $StatePath -Raw | ConvertFrom-Json
+    $state = Get-Content $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $taskCount = if ($null -ne $state.tasks -and $null -ne $state.tasks.tasks) { @($state.tasks.tasks).Count } else { 0 }
+    $taskEventCount = if ($null -ne $state.tasks -and $null -ne $state.tasks.events) { @($state.tasks.events).Count } else { 0 }
     return [pscustomobject]@{
-      revision  = $state.revision
-      records   = @($state.records).Count
-      knowledge = @($state.knowledge.entities).Count
-      skills    = @($state.skills.nodes).Count
-      updatedAt = $state.updatedAt
+      revision   = $state.revision
+      records    = @($state.records).Count
+      knowledge  = @($state.knowledge.entities).Count
+      skills     = @($state.skills.nodes).Count
+      tasks      = $taskCount
+      taskEvents = $taskEventCount
+      updatedAt  = $state.updatedAt
     }
   } catch {
     return $null
@@ -59,7 +63,7 @@ try {
   Copy-Item -Path (Join-Path $config.DataDir '*') -Destination $stagingData -Recurse -Force
   $copiedState = Join-Path $stagingData 'state.json'
   $copied = Get-StateSummary $copiedState
-  if ($null -eq $copied -or $copied.records -ne $parsed.records) {
+  if ($null -eq $copied -or $copied.records -ne $parsed.records -or $copied.tasks -ne $parsed.tasks) {
     Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
     throw 'Backup verification failed: the copied state.json does not match the source.'
   }
@@ -84,15 +88,54 @@ try {
   Move-Item -Path $staging -Destination $final
 
   if ($Keep -gt 0) {
-    $old = Get-ChildItem $config.BackupRoot -Directory |
-      Where-Object { $_.Name -match '^\d{8}-\d{6}-' } |
-      Sort-Object Name -Descending |
-      Select-Object -Skip $Keep
-    foreach ($item in $old) { Remove-Item $item.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    # Retention policy:
+    # - Manual, yearly, and pre-restore backups are never auto-deleted.
+    # - Keep newest $Keep automated backups, 1 monthly checkpoint per month (last 24 months),
+    #   and 1 annual recovery point per calendar year indefinitely.
+    $allStamped = Get-ChildItem $config.BackupRoot -Directory |
+      Where-Object { $_.Name -match '^(\d{4})(\d{2})(\d{2})-(\d{6})-(.+)$' } |
+      Sort-Object Name -Descending
+
+    $keepSet = New-Object 'System.Collections.Generic.HashSet[string]'
+    $seenMonths = New-Object 'System.Collections.Generic.HashSet[string]'
+    $seenYears = New-Object 'System.Collections.Generic.HashSet[string]'
+    $autoIndex = 0
+    $monthCutoff = (Get-Date).AddMonths(-24).ToString('yyyyMM')
+
+    foreach ($item in $allStamped) {
+      if ($item.Name -match '^(\d{4})(\d{2})(\d{2})-(\d{6})-(.+)$') {
+        $year = $Matches[1]
+        $month = "$($Matches[1])$($Matches[2])"
+        $tag = $Matches[5]
+        $isProtected = ($tag -eq 'manual' -or $tag -eq 'yearly' -or $tag -eq 'pre-restore')
+
+        if ($isProtected) {
+          [void]$keepSet.Add($item.Name)
+        }
+        if ($seenYears.Add($year)) {
+          [void]$keepSet.Add($item.Name)
+        }
+        if ($month -ge $monthCutoff -and $seenMonths.Add($month)) {
+          [void]$keepSet.Add($item.Name)
+        }
+        if (-not $isProtected) {
+          if ($autoIndex -lt $Keep) {
+            [void]$keepSet.Add($item.Name)
+          }
+          $autoIndex += 1
+        }
+      }
+    }
+
+    foreach ($item in $allStamped) {
+      if (-not $keepSet.Contains($item.Name)) {
+        Remove-Item $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
+      }
+    }
   }
 
   Write-Output "backup=$final"
-  Write-Output "records=$($parsed.records) knowledge=$($parsed.knowledge) skills=$($parsed.skills) revision=$($parsed.revision)"
+  Write-Output "records=$($parsed.records) knowledge=$($parsed.knowledge) skills=$($parsed.skills) tasks=$($parsed.tasks) revision=$($parsed.revision)"
 } catch {
   Write-Error $_.Exception.Message
   exit 1

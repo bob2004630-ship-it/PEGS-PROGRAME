@@ -16,6 +16,13 @@
 
 import { PEGS_STATE_MAX_TOMBSTONES, type PegsGoal, type PegsState, type PegsTombstone } from './pegs-state.js';
 import {
+  createEmptyTasksState,
+  sanitizeTasksState,
+  type Task,
+  type TaskEvent,
+  type TasksState
+} from './tasks.js';
+import {
   KNOWLEDGE_MAX_ABILITIES,
   KNOWLEDGE_MAX_ALIASES,
   KNOWLEDGE_MAX_RELATED,
@@ -107,6 +114,55 @@ export function mergeKnowledgeStates(server: KnowledgeState, local: KnowledgeSta
     JSON.stringify(sanitized.state.relations) === JSON.stringify(server.relations)
   ) {
     return server;
+  }
+  return sanitized.state;
+}
+
+export function mergeTasksStates(
+  server: TasksState | undefined,
+  local: TasksState | undefined,
+  deletedTaskIds: ReadonlySet<string> = new Set()
+): TasksState {
+  const safeServer = server ?? createEmptyTasksState();
+  const safeLocal = local ?? safeServer;
+
+  const taskById = new Map<string, Task>();
+  for (const task of safeServer.tasks) {
+    if (!deletedTaskIds.has(task.id)) taskById.set(task.id, task);
+  }
+  for (const task of safeLocal.tasks) {
+    if (deletedTaskIds.has(task.id)) continue;
+    const existing = taskById.get(task.id);
+    if (!existing || Date.parse(task.updatedAt) > Date.parse(existing.updatedAt)) {
+      taskById.set(task.id, task);
+    }
+  }
+
+  const validTaskIds = new Set(taskById.keys());
+  const eventById = new Map<string, TaskEvent>();
+  for (const event of safeServer.events) {
+    if (validTaskIds.has(event.taskId) && !deletedTaskIds.has(event.taskId)) {
+      eventById.set(event.id, event);
+    }
+  }
+  for (const event of safeLocal.events) {
+    if (validTaskIds.has(event.taskId) && !deletedTaskIds.has(event.taskId) && !eventById.has(event.id)) {
+      eventById.set(event.id, event);
+    }
+  }
+
+  const sanitized = sanitizeTasksState({
+    version: Math.max(safeServer.version, safeLocal.version),
+    tasks: [...taskById.values()],
+    events: [...eventById.values()],
+    updatedAt: new Date().toISOString()
+  });
+
+  if (
+    JSON.stringify(sanitized.state.tasks) === JSON.stringify(safeServer.tasks) &&
+    JSON.stringify(sanitized.state.events) === JSON.stringify(safeServer.events)
+  ) {
+    return safeServer;
   }
   return sanitized.state;
 }
@@ -204,12 +260,15 @@ export function mergePegsState(
 
   const deletedRecords = mergeTombstones(server.deletedRecords ?? [], local.deletedRecords ?? []);
   const deletedKnowledge = mergeTombstones(server.deletedKnowledge ?? [], local.deletedKnowledge ?? []);
+  const deletedTasks = mergeTombstones(server.deletedTasks ?? [], local.deletedTasks ?? []);
   const blockedRecords = new Set<string>([...tombstones, ...deletedRecords.map(entry => entry.id)]);
+  const blockedTasks = new Set<string>(deletedTasks.map(entry => entry.id));
 
   let knowledge = mergeKnowledgeStates(server.knowledge, local.knowledge ?? server.knowledge);
   for (const entry of deletedKnowledge) knowledge = deleteKnowledgeEntity(knowledge, entry.id);
   // Tombstoned record ids must also disappear from the knowledge sources.
   knowledge = pruneTombstones(knowledge, blockedRecords);
+  const tasks = mergeTasksStates(server.tasks, local.tasks, blockedTasks);
 
   return {
     ...server,
@@ -226,8 +285,10 @@ export function mergePegsState(
       snapshots: newestFirst([...snapshots.values()], snapshot => snapshot.at, 8)
     },
     knowledge,
+    tasks,
     deletedRecords,
-    deletedKnowledge
+    deletedKnowledge,
+    deletedTasks
   };
 }
 

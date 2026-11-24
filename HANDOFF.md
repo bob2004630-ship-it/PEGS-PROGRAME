@@ -4,10 +4,11 @@
 
 ## 1. 当前状态
 
-- 产品版本：**V0.6.3**（版本基线归档；功能与 V0.6.2 相同：统一成长记录入口 + 长报告 + 统一时间线 + 新字体）。
-- 工程化提交：`15166b4`（stable / dev 隔离、启动器、备份恢复、升级回滚）+ `c411c98`（桌面快捷方式与交接文档）+ `b6d87c9`（交接文档校正）+ `b2e51b5`（桌面入口精简为单一 `PEGS`）。
-- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 与 `dev` 当前都在 `b2e51b5`（该标签之后只有文档与启动入口调整，业务代码与标签一致）。
-- 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
+- 产品版本：**V0.7.1（dev）** / **V0.6.3（stable）**
+  - `dev` 分支已完成 **V0.7.1 长期任务管理系统**（任务列表 / 历史归档 / 任务统计 / 回收站软删除 / `state.json` v4 加法兼容与 revision 并发保护 / JSON 去重导入导出 / 每日-月度-年度分级备份保留），**尚未晋级 `stable`**。
+  - `stable` 仍保持 V0.6.3（`b15d362`）生产构建，真实数据未改动。
+- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 当前在 `b15d362`；`dev` 在 `b15d362` 之上提交 V0.7.1。
+- 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`（至 `b15d362`）、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
   - `dev`：活跃开发，隔离数据。
@@ -18,7 +19,7 @@
   - `C:\Users\ZhouZK\devtree`（main，控制台，含 `.pegs-worktrees`）
   - `C:\Users\ZhouZK\devtree\.pegs-worktrees\stable`
   - `C:\Users\ZhouZK\devtree\.pegs-worktrees\dev`
-- 基线验证：`npm test` = **102 通过 / 0 失败**；`npm run typecheck`、`npm run build` 通过。
+- `dev` 验证（2026-11-24）：`npm test` = **111 通过 / 0 失败**（含原有 102 项回归测试 + 9 项任务系统与持久化解算测试）；`npm run typecheck`、`npm run build` 通过；Dev 浏览器实测、备份/恢复脚本实测通过。
 - 注意：旧的 5173 相关 node 进程（如 PID 27756）可能仍在后台，但不监听 5173。新稳定版使用 4173，开发版使用 5174，不会与之冲突。
 
 ## 2. 运行矩阵
@@ -148,7 +149,14 @@ V0.6.3 基线验收（2026-11-19，dev 工作树）：`npm test` 102/102 通过�
 
 ## 8. 下一步
 
-按产品报告中的优先级推进：语义去重、能力证据面板、周/月回顾、长文技能提取分段、完整导出、模型配置向导。每项先在 `dev` 完成并验证，再晋级 `stable`。
+- 经用户确认后可推送 `dev` 至私有远程 `pegs`（`git -C .pegs-worktrees\dev push pegs dev:dev`），或先在 Dev 试用 V0.7.1 任务系统再通过 `pegs-upgrade.ps1 -Confirm` 晋级 `stable`。
+- 后续能力：任务与成长经历的智能关联（已预留 `linkedRecordIds` 字段），以及产品报告中的语义去重、能力证据面板、周/月回顾、长文技能提取分段、完整导出、模型配置向导。每项先在 `dev` 完成并验证，再晋级 `stable`。
+
+### V0.7.1 备份与数据兼容性补充（2026-11-24）
+
+- `state.json` 升级至 `version = 4`（加法兼容：`tasks` 与 `deletedTasks` 缺失时自动初始化为空，保留 V0.5/V0.6 全部成长记录、知识图谱与能力树）。
+- 服务端自动备份（`<dataDir>\backups\`）：除最近 `10` 份滚动 `state-*.json` 外，新增保留最近 `30` 天 `daily-YYYY-MM-DD.json`、最近 `24` 个月 `monthly-YYYY-MM.json` 与永久保留的年度恢复点 `yearly-YYYY.json`（默认不自动删除）；损坏恢复按 `state-*` → `daily-*` → `monthly-*` → `yearly-*` 顺序回退。
+- 手动备份脚本 `scripts\pegs-backup.ps1` 与恢复脚本 `scripts\pegs-restore.ps1`：已支持 UTF-8 无 BOM 读取及 `tasks` 数量校验；`manual`、`yearly`、`pre-restore` 与每自然年最新年度恢复点默认不自动清理。
 
 ## 9. 远程备份（pegs）
 

@@ -17,13 +17,14 @@
     <link rel="stylesheet" href="/src/skill-tree.css" />
     <link rel="stylesheet" href="/src/skill-map.css" />
     <link rel="stylesheet" href="/src/knowledge.css" />
+    <link rel="stylesheet" href="/src/tasks.css" />
   </head>
   <body>
     <div class="noise" aria-hidden="true"></div>
     <header class="topbar">
       <a class="brand" href="#" aria-label="PEGS home"><span class="brand-mark">P/</span> PEGS</a>
       <div class="scan-state"><span class="pulse"></span> <span id="scanState" data-i18n="status.demo">DEMO INDEX</span> <span class="muted" id="scanTime" data-i18n="status.ready">READY</span></div>
-      <div class="top-actions"><button class="sync-state" id="syncState" type="button" data-state="synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="syncStateLabel"></span></button><a class="growth-entry" id="knowledgeEntry" href="#knowledge" aria-label="Knowledge system"><span id="knowledgeEntryLabel">KNOWLEDGE</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
+      <div class="top-actions"><button class="sync-state" id="syncState" type="button" data-state="synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="syncStateLabel"></span></button><a class="growth-entry" id="tasksEntry" href="#tasks" aria-label="Tasks"><span id="tasksEntryLabel">TASKS</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="knowledgeEntry" href="#knowledge" aria-label="Knowledge system"><span id="knowledgeEntryLabel">KNOWLEDGE</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><a class="growth-entry" id="growthEntry" href="#growth" aria-label="Growth log"><span data-growth="entry">GROWTH LOG</span><span class="growth-entry-mark" aria-hidden="true">↘</span></a><button class="language-toggle" id="languageToggle" type="button" aria-label="Switch to Chinese">中</button><button class="settings-toggle" id="aiSettingsButton" type="button" data-i18n-aria="ai.open" aria-label="AI settings" hidden>AI</button><button class="avatar" id="profileAvatar" data-i18n-aria="nav.profile" aria-label="Open profile" hidden>P</button></div>
     </header>
 
     <main>
@@ -97,6 +98,8 @@
       <section class="knowledge" id="knowledge" aria-labelledby="knowledgeTitle"></section>
 
       <section class="growth" id="growth" aria-labelledby="growthTitle"></section>
+
+      <section class="tasks" id="tasks" aria-labelledby="tasksTitle"></section>
 
       <section class="quest-section" hidden aria-hidden="true">
         <div class="quest-label"><span data-i18n="quest.unlocked">NEW QUEST UNLOCKED</span><i></i></div>

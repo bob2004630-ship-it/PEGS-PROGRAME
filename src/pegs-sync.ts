@@ -16,6 +16,7 @@
 import type { PegsGoal, PegsMemory, PegsState } from '../shared/pegs-state.js';
 import { PEGS_STATE_VERSION, isPegsStateEmpty } from '../shared/pegs-state.js';
 import { createEmptyKnowledge, deleteKnowledgeEntity, type KnowledgeState } from '../shared/knowledge.js';
+import { createEmptyTasksState, sanitizeTasksState, type TasksState } from '../shared/tasks.js';
 import { mergePegsState } from '../shared/pegs-merge.js';
 import {
   PEGS_SYNC_STATUS_EVENT,
@@ -32,13 +33,16 @@ const KEYS = {
   tree: 'pegs.skilltree.v1',
   reports: 'pegs.skill.reports.v1',
   snapshots: 'pegs.skilltree.snapshots.v1',
-  knowledge: 'pegs.knowledge.v1'
+  knowledge: 'pegs.knowledge.v1',
+  tasks: 'pegs.tasks.v1'
 } as const;
 
 /** Deleted record ids. Without this a reload could re-import a just-deleted entry. */
 export const PEGS_TOMBSTONE_KEY = 'pegs.deleted.records.v1';
 /** Deleted knowledge entity ids; protects manual curation from an older tab. */
 export const PEGS_KNOWLEDGE_TOMBSTONE_KEY = 'pegs.deleted.knowledge.v1';
+/** Permanently deleted task ids; protects Trash permanent delete from an older tab. */
+export const PEGS_TASK_TOMBSTONE_KEY = 'pegs.deleted.tasks.v1';
 const TOMBSTONE_LIMIT = 500;
 const SYNC_CHANNEL = 'pegs-sync';
 
@@ -51,6 +55,7 @@ interface LocalSnapshot {
   goal: unknown;
   skills: { tree: unknown; reports: unknown[]; snapshots: unknown[] };
   knowledge: unknown;
+  tasks: unknown;
   raw: Record<string, string | null>;
 }
 
@@ -64,6 +69,8 @@ export interface ImportCounts {
   treeNodes: number;
   knowledgeEntities?: number;
   knowledgeRelations?: number;
+  tasks?: number;
+  taskEvents?: number;
 }
 
 export interface PegsImportResponse {
@@ -91,6 +98,7 @@ let queue: Promise<void> = Promise.resolve();
 let revision = 0;
 let revisionKnown = false;
 let pendingWrites = 0;
+let authoritativeTasks: TasksState | null = null;
 const retryQueue = new Map<string, () => Promise<void>>();
 const syncTracker = new PegsSyncStatusTracker();
 const tabId = Math.random().toString(36).slice(2);
@@ -191,6 +199,7 @@ function readLocalSnapshot(): LocalSnapshot {
       goal: null,
       skills: { tree: null, reports: [], snapshots: [] },
       knowledge: null,
+      tasks: null,
       raw: {}
     };
   }
@@ -211,6 +220,7 @@ function readLocalSnapshot(): LocalSnapshot {
       snapshots: parseList(rawValue(target, KEYS.snapshots), 'snapshots')
     },
     knowledge: parseJson(rawValue(target, KEYS.knowledge)),
+    tasks: parseJson(rawValue(target, KEYS.tasks)),
     raw
   };
 }
@@ -218,6 +228,7 @@ function readLocalSnapshot(): LocalSnapshot {
 function snapshotHasData(snapshot: LocalSnapshot): boolean {
   const treeNodes = isRecord(snapshot.skills.tree, raw => Array.isArray(raw.nodes) && raw.nodes.length > 0);
   const knowledgeEntities = isRecord(snapshot.knowledge, raw => Array.isArray(raw.entities) && raw.entities.length > 0);
+  const taskItems = isRecord(snapshot.tasks, raw => Array.isArray(raw.tasks) && raw.tasks.length > 0);
   return (
     snapshot.records.length > 0 ||
     snapshot.analyses.length > 0 ||
@@ -225,7 +236,8 @@ function snapshotHasData(snapshot: LocalSnapshot): boolean {
     snapshot.goal !== null ||
     snapshot.skills.reports.length > 0 ||
     treeNodes ||
-    knowledgeEntities
+    knowledgeEntities ||
+    taskItems
   );
 }
 
@@ -247,12 +259,16 @@ function emptyLocalState(): PegsState {
     insights: [],
     skills: { tree: null, reports: [], snapshots: [] },
     knowledge: createEmptyKnowledge(),
+    tasks: createEmptyTasksState(),
     deletedRecords: [],
-    deletedKnowledge: []
+    deletedKnowledge: [],
+    deletedTasks: []
   };
 }
 
 function importPayload(snapshot: LocalSnapshot): { state: PegsState; localStorage: Record<string, string | null> } {
+  const tasksSource = authoritativeTasks ?? snapshot.tasks;
+  const tasks = tasksSource ? sanitizeTasksState(tasksSource).state : createEmptyTasksState();
   const state: PegsState = {
     ...emptyLocalState(),
     records: snapshot.records.filter(validRecord) as PegsState['records'],
@@ -264,7 +280,8 @@ function importPayload(snapshot: LocalSnapshot): { state: PegsState; localStorag
       reports: snapshot.skills.reports as PegsState['skills']['reports'],
       snapshots: snapshot.skills.snapshots as PegsState['skills']['snapshots']
     },
-    knowledge: (snapshot.knowledge as KnowledgeState | null) ?? createEmptyKnowledge()
+    knowledge: (snapshot.knowledge as KnowledgeState | null) ?? createEmptyKnowledge(),
+    tasks
   };
   return { state, localStorage: snapshot.raw };
 }
@@ -286,8 +303,10 @@ function samePegsData(left: PegsState, right: PegsState): boolean {
       // Ignore the graph timestamp: merging always stamps it, and comparing it
       // made every cross-tab refresh look like a change (a write ping-pong).
       knowledge: { entities: state.knowledge.entities, relations: state.knowledge.relations },
+      tasks: { tasks: state.tasks?.tasks ?? [], events: state.tasks?.events ?? [] },
       deletedRecords: state.deletedRecords ?? [],
-      deletedKnowledge: state.deletedKnowledge ?? []
+      deletedKnowledge: state.deletedKnowledge ?? [],
+      deletedTasks: state.deletedTasks ?? []
     });
   return pick(left) === pick(right);
 }
@@ -297,7 +316,7 @@ function allDeletedRecordIds(): Set<string> {
   return readDeletedRecordIds();
 }
 
-/** Merge and then enforce both local and durable knowledge deletions. */
+/** Merge and then enforce both local and durable knowledge & task deletions. */
 function mergeWithLocal(server: PegsState): PegsState {
   let merged = mergePegsState(server, localState(), allDeletedRecordIds());
   const blocked = new Set<string>([
@@ -307,6 +326,20 @@ function mergeWithLocal(server: PegsState): PegsState {
   for (const id of blocked) {
     merged = { ...merged, knowledge: deleteKnowledgeEntity(merged.knowledge, id) };
   }
+  const blockedTasks = new Set<string>([
+    ...readDeletedTaskIds(),
+    ...(merged.deletedTasks ?? []).map(entry => entry.id)
+  ]);
+  if (blockedTasks.size > 0 && merged.tasks) {
+    merged = {
+      ...merged,
+      tasks: {
+        ...merged.tasks,
+        tasks: merged.tasks.tasks.filter(task => !blockedTasks.has(task.id)),
+        events: merged.tasks.events.filter(event => !blockedTasks.has(event.taskId))
+      }
+    };
+  }
   return merged;
 }
 
@@ -315,9 +348,11 @@ function notifyDomains(): void {
   document.dispatchEvent(new CustomEvent('pegs:growth-changed'));
   document.dispatchEvent(new CustomEvent('pegs:skilltree-changed'));
   document.dispatchEvent(new CustomEvent('pegs:knowledge-changed'));
+  document.dispatchEvent(new CustomEvent('pegs:tasks-changed'));
 }
 
 function writeLocalState(state: PegsState): void {
+  authoritativeTasks = state.tasks ?? createEmptyTasksState();
   const target = storage();
   if (!target) return;
   const updatedAt = state.updatedAt || new Date().toISOString();
@@ -346,6 +381,7 @@ function writeLocalState(state: PegsState): void {
   if (state.skills.tree) put(KEYS.tree, JSON.stringify(state.skills.tree));
   else remove(KEYS.tree);
   put(KEYS.knowledge, JSON.stringify(state.knowledge ?? createEmptyKnowledge()));
+  put(KEYS.tasks, JSON.stringify(state.tasks ?? createEmptyTasksState()));
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T | null }> {
@@ -394,7 +430,7 @@ export function subscribeSyncStatus(listener: (status: PegsSyncStatus) => void):
   return syncTracker.subscribe(listener);
 }
 
-function broadcast(type: 'state-changed' | 'record-deleted' | 'knowledge-deleted', id?: string): void {
+function broadcast(type: 'state-changed' | 'record-deleted' | 'knowledge-deleted' | 'task-deleted', id?: string): void {
   try {
     channel?.postMessage({ type, tabId, id });
   } catch {
@@ -550,6 +586,7 @@ function openChannel(): void {
       if (!data || data.tabId === tabId) return;
       if (data.type === 'record-deleted' && typeof data.id === 'string') rememberDeletedRecord(data.id);
       if (data.type === 'knowledge-deleted' && typeof data.id === 'string') rememberDeletedKnowledge(data.id);
+      if (data.type === 'task-deleted' && typeof data.id === 'string') rememberDeletedTask(data.id);
       // Pull the newer copy after this tab's own queued writes have landed.
       void queue.then(() => refreshFromServer()).catch(() => undefined);
     };
@@ -573,6 +610,7 @@ export async function hydratePegsFromServer(): Promise<HydrationResult> {
     let imported: PegsImportResponse | undefined;
     if (isPegsStateEmpty(server)) {
       if (!snapshotHasData(snapshot)) {
+        authoritativeTasks = server.tasks ?? createEmptyTasksState();
         revision = server.revision;
         revisionKnown = true;
         enabled = true;
@@ -669,6 +707,19 @@ export function syncKnowledge(knowledge: unknown): void {
   enqueue('knowledge', () => putDomain('/api/pegs/knowledge', { knowledge }));
 }
 
+export function getAuthoritativeTasks(): TasksState | null {
+  return authoritativeTasks;
+}
+
+export function isServerSyncEnabled(): boolean {
+  return enabled;
+}
+
+export function syncTasks(tasks: TasksState): void {
+  authoritativeTasks = tasks;
+  enqueue('tasks', () => putDomain('/api/pegs/tasks', { tasks }));
+}
+
 /* ---------------- deletion tombstones ---------------- */
 
 interface TombstoneEntry {
@@ -714,6 +765,10 @@ export function readDeletedKnowledgeIds(): Set<string> {
   return new Set(readTombstones(PEGS_KNOWLEDGE_TOMBSTONE_KEY).map(entry => entry.id));
 }
 
+export function readDeletedTaskIds(): Set<string> {
+  return new Set(readTombstones(PEGS_TASK_TOMBSTONE_KEY).map(entry => entry.id));
+}
+
 /**
  * Called synchronously when the owner deletes a record. Hydration uses the same
  * list, so a reload that races the server mirror can never resurrect the entry.
@@ -727,6 +782,12 @@ export function rememberDeletedRecord(id: string): void {
 export function rememberDeletedKnowledge(id: string): void {
   rememberTombstone(PEGS_KNOWLEDGE_TOMBSTONE_KEY, id);
   broadcast('knowledge-deleted', id);
+}
+
+/** Same protection for a permanently deleted task (never used for soft-delete). */
+export function rememberDeletedTask(id: string): void {
+  rememberTombstone(PEGS_TASK_TOMBSTONE_KEY, id);
+  broadcast('task-deleted', id);
 }
 
 export function saveGrowthMemory(memory: PegsMemory): Promise<PegsMemory> {
