@@ -23,13 +23,18 @@ function Get-PowerShellHost {
   return (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
 }
 
-function Invoke-Npm([string]$Task) {
+function Invoke-Npm {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string[]]$TaskArgs
+  )
   $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
   if (-not $npm) { throw 'npm.cmd was not found in PATH.' }
+  $display = $TaskArgs -join ' '
   Push-Location $stable.Worktree
   try {
-    & $npm.Source $Task
-    if ($LASTEXITCODE -ne 0) { throw "npm $Task failed." }
+    & $npm.Source @TaskArgs
+    if ($LASTEXITCODE -ne 0) { throw "npm $display failed." }
   } finally {
     Pop-Location
   }
@@ -70,20 +75,20 @@ try {
   $lockChanged = git -C $stable.Worktree diff --name-only "$previous..HEAD" -- package-lock.json
   if ($lockChanged) {
     Write-Output '3/5 package-lock.json changed, running npm ci...'
-    Invoke-Npm 'ci'
+    Invoke-Npm @('ci')
   } else {
     Write-Output '3/5 package-lock.json unchanged.'
   }
 
   if (-not $SkipTests) {
     Write-Output '4/5 Running tests...'
-    Invoke-Npm 'test'
+    Invoke-Npm @('test')
   } else {
     Write-Output '4/5 Tests skipped by request.'
   }
 
   Write-Output '5/5 Building stable...'
-  Invoke-Npm 'build'
+  Invoke-Npm @('run', 'build')
 
   $tag = 'stable-' + (Get-Date).ToString('yyyyMMdd-HHmm')
   git -C $stable.Worktree tag $tag
