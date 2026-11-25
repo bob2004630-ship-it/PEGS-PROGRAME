@@ -41,9 +41,9 @@
 
 ## 3. 启动与停止
 
-桌面只有一个入口：**`PEGS`**，指向稳定版（真实数据，4173）。重复双击会复用已运行的稳定版服务，不会启动第二份。
+桌面入口：**`PEGS`** 指向稳定版（真实数据，4173）；可选 **`PEGS Dev`** 指向开发版（隔离数据，5174）。两者重复双击都会复用已运行的服务，不会启动第二份。
 
-开发和停止入口不在桌面，统一放在项目工具目录：
+停止入口不在桌面，统一放在项目工具目录：
 
 | 入口 | 路径 |
 |---|---|
@@ -64,10 +64,14 @@ Agent 开发时直接在工作树内启动，不依赖桌面图标：
 重新创建桌面入口（例如换机器后）：
 
 ```powershell
+# 仅稳定版入口
 powershell -ExecutionPolicy Bypass -File .pegs-worktrees\dev\scripts\install-pegs-launcher.ps1
+
+# 稳定版 + 开发版入口
+powershell -ExecutionPolicy Bypass -File .pegs-worktrees\dev\scripts\install-pegs-launcher.ps1 -IncludeDev
 ```
 
-安装脚本幂等：只写同一个 `PEGS.lnk`，并把桌面上其他 `PEGS*.lnk` 移入归档目录，不会重新生成多个图标。启动器会做四件事：检查端口、必要时构建稳定版、启动对应工作树、用独立浏览器 profile 打开页面。
+安装脚本幂等：只写 `PEGS.lnk`（加 `-IncludeDev` 时同时写 `PEGS Dev.lnk`），并把桌面上其他 `PEGS*.lnk` 移入归档目录，不会重新生成多个图标。启动器会做四件事：检查端口、必要时构建稳定版、启动对应工作树、用独立浏览器 profile 打开页面。
 
 ## 4. 备份、恢复、升级、回滚
 
