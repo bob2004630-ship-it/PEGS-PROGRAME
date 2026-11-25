@@ -4,13 +4,14 @@
 
 ## 1. 当前状态
 
-- 产品版本：**V0.7.3（dev，成长记录长期档案管理）** / **V0.6.3（stable）**
-  - `dev` 分支在 V0.7.2（Growth Studio 界面重构）基础上完成 **V0.7.3 成长记录长期档案管理**：
-    - 成长记录服务端分页与按需查询：`GET /api/pegs/records?paged=1&...`（每页默认 `20` 条、支持切换 `50` 条，绝不全量渲染 DOM）、`GET /api/pegs/records/detail?id=...`（完整记录 + 知识图谱 + 能力树 + AI 确认知识点）及修订校验的 `POST /api/pegs/records/archive`。
-    - 新增「最近记录 / 历史归档 / 全部记录」视图、手动归档与恢复（保留原文、AI 分析及用户确认结果，不改动知识图谱、能力树与长期记忆）、经历标签 `tags`、以及按年份/月份/自定义日期范围/关键词与类型来源组合筛选（明确区分经历发生时间 `date`/`occurredAt` 与创建时间 `createdAt`，变更条件后重置回第 1 页）。
-    - 记录上限由 `1000` 提升至 `20_000`（`PEGS_STATE_MAX_RECORDS`、`GROWTH_MAX_RECORDS`、`mergeRecords`），并在 `src/pegs-sync.ts` 中通过内存权威镜像规避浏览器 `localStorage` 超过 ~5MB 配额时丢失长历史记录；完全兼容 V3/V4 旧状态与原有单条/批量 AI 分析确认流程；统一 `PEGS_APP_VERSION` 单一版本注入并修正深色表单原生下拉对比度与简介排版。
+- 产品版本：**V0.7.3（dev，Growth Archive & Experience 成长档案完善版）** / **V0.6.3（stable）**
+  - `dev` 分支在 V0.7.2（Growth Studio 界面重构）基础上完成 **V0.7.3 成长档案整合、按需加载链路优化与大规模压测验收**：
+    - 成长记录服务端分页与增量操作：`GET /api/pegs/state?summary=1` 首次启动仅取最近 20 条预览（`7.7 KB` 级响应，不再加载全量 20,000 条记录）；`GET /api/pegs/records?paged=1&...`（每页默认 `20` 条、支持切换 `50` 条，`~17.1 KB` 级响应）；`GET /api/pegs/records/detail?id=...`（`~1 KB` 按需详情）以及带 `x-pegs-revision` 并发校验和幂等保护的增量写接口 `POST /api/pegs/records/create|archive|delete`。
+    - `PegsFileStore` 增加基于 `stat(mtimeMs, size)` 的进程内读缓存，并在记录超过 500 条时启用紧凑 JSON 序列化（20,000 条 `state.json` 约 `7.16 MB`）；离线保存使用 `localStorage` 增量创建队列，避免 >5MB 配额静默丢数。
+    - 完善「最近记录 / 历史归档 / 全部记录」视图、手动归档与恢复（保留原文、AI 确认结果、知识图谱与能力树/长期记忆关联）、本地日历日边界防跨时区偏移、同时间戳稳定 ID 辅助排序，以及详情弹窗到知识图谱（`pegs:select-knowledge`）/ 能力树（`pegs:select-skill`）的节点高亮与「返回成长档案详情」双向路径。
+    - 统一 `PEGS_APP_VERSION` 单一版本来源（构建与开发服务注入 `index.html`）并修正深色表单 `<select>/<option>` 对比度与简介排版。
   - **尚未晋级 `stable`**；`stable` 仍保持 V0.6.3（`b15d362`）生产构建，真实数据未改动。
-- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 当前在 `b15d362`；`dev` 在 `318f35e`（V0.7.2）之上提交 V0.7.3。
+- 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 当前在 `b15d362`；`dev` 在 `318f35e`（V0.7.2）之上持续完善至 V0.7.3。
 - 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`（至 `b15d362`）、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
 - 分支：
   - `stable`：可运行版本，生产构建，真实数据。
@@ -22,7 +23,7 @@
   - `C:\Users\ZhouZK\devtree`（main，控制台，含 `.pegs-worktrees`）
   - `C:\Users\ZhouZK\devtree\.pegs-worktrees\stable`
   - `C:\Users\ZhouZK\devtree\.pegs-worktrees\dev`
-- `dev` 验证（2026-11-24）：`npm test` = **115 通过 / 0 失败**（含空数据、3,200+ 跨年记录查询与磁盘写入回读性能、组合筛选、分页边界与 HTTP 归档 API）；`npm run typecheck`、`npm run build` 通过；桌面（1280×960）及窄屏（390×844）浏览器实测 0 控制台报错，回溯日期补录、详情弹窗、发生/创建时间筛选、归档刷新持久化与恢复均已实测通过。
+- `dev` 验证（2026-11-25）：`npm test` = **118 通过 / 0 失败**；`npm run typecheck`、`npm run build` 通过；隔离压测 1,000 / 5,000 / 20,000 条（20,000 条：`summary=1` `7.7 KB`、分页 `17.1 KB` / `102.7 ms`、组合检索 `27.9 ms`、详情 `13.4 ms`、备份恢复 `20,000` 条完整无损 `538.8 ms`）；桌面 `1280×960` 与窄屏 `390×844` 实机浏览器实测 `0` 控制台/页面报错。
 - 注意：旧的 5173 相关 node 进程（如 PID 27756）可能仍在后台，但不监听 5173。新稳定版使用 4173，开发版使用 5174，不会与之冲突。
 
 ## 2. 运行矩阵

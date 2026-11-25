@@ -100,7 +100,11 @@ let revisionKnown = false;
 let pendingWrites = 0;
 let authoritativeTasks: TasksState | null = null;
 let authoritativeRecords: PegsRecord[] | null = null;
+let authoritativeRecordCount = 0;
+let recordsOmitted = false;
+let recentRecordPreview: PegsRecord[] = [];
 const retryQueue = new Map<string, () => Promise<void>>();
+const OFFLINE_CREATE_QUEUE_KEY = 'pegs.records.offline-creates.v1';
 const syncTracker = new PegsSyncStatusTracker();
 const tabId = Math.random().toString(36).slice(2);
 let channel: BroadcastChannel | null = null;
@@ -353,9 +357,16 @@ function notifyDomains(): void {
   document.dispatchEvent(new CustomEvent('pegs:tasks-changed'));
 }
 
-function writeLocalState(state: PegsState): void {
+function writeLocalState(
+  state: PegsState,
+  options: { omitted?: boolean; totalRecords?: number } = {}
+): void {
+  const omitted = options.omitted ?? false;
+  recordsOmitted = omitted;
   authoritativeTasks = state.tasks ?? createEmptyTasksState();
-  authoritativeRecords = state.records ?? [];
+  recentRecordPreview = (state.records ?? []).slice(0, 20);
+  authoritativeRecordCount = options.totalRecords ?? (state.records?.length ?? 0);
+  authoritativeRecords = omitted ? null : (state.records ?? []);
   const target = storage();
   if (!target) return;
   const updatedAt = state.updatedAt || new Date().toISOString();
@@ -374,7 +385,11 @@ function writeLocalState(state: PegsState): void {
     }
   };
 
-  put(KEYS.records, JSON.stringify({ version: 1, updatedAt, records: state.records }));
+  if (!omitted || (state.records?.length ?? 0) <= 500) {
+    put(KEYS.records, JSON.stringify({ version: 1, updatedAt, records: state.records }));
+  } else {
+    put(KEYS.records, JSON.stringify({ version: 1, updatedAt, records: recentRecordPreview }));
+  }
   put(KEYS.analyses, JSON.stringify({ version: 1, updatedAt, analyses: state.analyses }));
   put(KEYS.insights, JSON.stringify({ version: 1, updatedAt, insights: state.insights }));
   put(KEYS.reports, JSON.stringify({ version: 1, updatedAt, reports: state.skills.reports }));
@@ -441,10 +456,13 @@ function broadcast(type: 'state-changed' | 'record-deleted' | 'knowledge-deleted
   }
 }
 
-function adoptServerState(state: PegsState): void {
+function adoptServerState(
+  state: PegsState,
+  options: { omitted?: boolean; totalRecords?: number } = {}
+): void {
   if (Number.isFinite(state.revision)) revision = state.revision;
   revisionKnown = true;
-  writeLocalState(state);
+  writeLocalState(state, options);
   notifyDomains();
 }
 
@@ -490,11 +508,43 @@ async function reconcileConflict(answer: WriteAnswer): Promise<boolean> {
 
 async function refreshFromServer(): Promise<void> {
   if (!enabled) return;
-  const result = await request<PegsStateRead>('/api/pegs/state');
+  const result = await request<PegsStateRead>('/api/pegs/state?summary=1');
   if (result.status !== 200 || !result.data?.state) return;
   const server = result.data.state;
+  const omitted = Boolean(result.data.recordsOmitted);
+  const totalRecords = result.data.counts?.records ?? server.records.length;
   // Ignore an out-of-order read from before this tab's own last write.
   if (revisionKnown && server.revision < revision) return;
+  if (omitted) {
+    // Only merge non-record domains when records are summary-truncated, so a
+    // partial record array can never overwrite or tombstone older history.
+    const merged = mergeWithLocal({ ...server, records: [] });
+    const serverComparable: PegsState = { ...server, records: [] };
+    const mergedComparable: PegsState = { ...merged, records: [] };
+    if (samePegsData(serverComparable, mergedComparable)) {
+      adoptServerState(server, { omitted: true, totalRecords });
+      return;
+    }
+    revision = server.revision;
+    revisionKnown = true;
+    const patchBody: Record<string, unknown> = { ...merged };
+    delete patchBody.records;
+    const pushed = await sendPut('/api/pegs/state', patchBody);
+    if (pushed.status === 200 && pushed.data?.state) {
+      const next = pushed.data.state as PegsState;
+      const nextTotal = (pushed.data.counts as ImportCounts | undefined)?.records ?? next.records.length;
+      adoptServerState(
+        nextTotal > 20 ? { ...next, records: next.records.slice(0, 20) } : next,
+        { omitted: nextTotal > 20, totalRecords: nextTotal }
+      );
+      broadcast('state-changed');
+    } else {
+      writeLocalState(server, { omitted: true, totalRecords });
+      notifyDomains();
+    }
+    return;
+  }
+
   const merged = mergeWithLocal(server);
   if (samePegsData(server, merged)) {
     adoptServerState(server);
@@ -602,19 +652,47 @@ function openChannel(): void {
  * Runs once, before any PEGS module mounts. Never throws: when the local API is
  * unavailable the browser simply keeps using localStorage as in V0.4.
  */
+function readOfflineRecordQueue(): PegsRecord[] {
+  const target = storage();
+  if (!target) return [];
+  const parsed = parseJson(rawValue(target, OFFLINE_CREATE_QUEUE_KEY));
+  return Array.isArray(parsed) ? (parsed.filter(validRecord) as PegsRecord[]) : [];
+}
+
+function writeOfflineRecordQueue(records: PegsRecord[]): void {
+  const target = storage();
+  if (!target) return;
+  try {
+    if (records.length === 0) target.removeItem(OFFLINE_CREATE_QUEUE_KEY);
+    else target.setItem(OFFLINE_CREATE_QUEUE_KEY, JSON.stringify(records));
+  } catch {
+    /* best effort */
+  }
+}
+
+export function rememberOfflineRecordCreate(record: PegsRecord): void {
+  const current = readOfflineRecordQueue().filter(item => item.id !== record.id);
+  writeOfflineRecordQueue([record, ...current].slice(0, 200));
+}
+
 export async function hydratePegsFromServer(): Promise<HydrationResult> {
   const snapshot = readLocalSnapshot();
   try {
-    const first = await request<PegsStateRead>('/api/pegs/state');
+    const first = await request<PegsStateRead>('/api/pegs/state?summary=1');
     if (first.status !== 200 || !first.data?.state) throw new Error(`Local API returned ${first.status}.`);
 
     let server = first.data.state;
+    let omitted = Boolean(first.data.recordsOmitted);
+    let totalRecords = first.data.counts?.records ?? server.records.length;
     let mode: HydrationMode = 'server';
     let imported: PegsImportResponse | undefined;
     if (isPegsStateEmpty(server)) {
       if (!snapshotHasData(snapshot)) {
         authoritativeTasks = server.tasks ?? createEmptyTasksState();
         authoritativeRecords = server.records ?? [];
+        authoritativeRecordCount = 0;
+        recordsOmitted = false;
+        recentRecordPreview = [];
         revision = server.revision;
         revisionKnown = true;
         enabled = true;
@@ -631,36 +709,94 @@ export async function hydratePegsFromServer(): Promise<HydrationResult> {
         imported = importedAnswer.data;
         mode = 'imported';
         // The import is one atomic write; read it back to learn its revision.
-        const after = await request<PegsStateRead>('/api/pegs/state');
+        const after = await request<PegsStateRead>('/api/pegs/state?summary=1');
         if (after.status !== 200 || !after.data?.state) throw new Error('The imported state could not be read back.');
         server = after.data.state;
+        omitted = Boolean(after.data.recordsOmitted);
+        totalRecords = after.data.counts?.records ?? server.records.length;
       } else if (importedAnswer.status === 409) {
-        const retry = await request<PegsStateRead>('/api/pegs/state');
+        const retry = await request<PegsStateRead>('/api/pegs/state?summary=1');
         if (retry.status !== 200 || !retry.data?.state) throw new Error('The server state could not be reloaded.');
         server = retry.data.state;
+        omitted = Boolean(retry.data.recordsOmitted);
+        totalRecords = retry.data.counts?.records ?? server.records.length;
       } else {
         throw new Error(importedAnswer.data?.reason || `Import failed (${importedAnswer.status}).`);
       }
     }
 
-    const merged = mergeWithLocal(server);
-    const changed = !samePegsData(server, merged);
     revision = server.revision;
     revisionKnown = true;
-    if (changed) {
-      const saved = await sendPut('/api/pegs/state', merged);
-      if (saved.status === 200 && saved.data?.state) {
-        server = saved.data.state as PegsState;
-        revision = server.revision;
-      } else if (saved.status === 409 || saved.status === 428) {
-        const ok = await reconcileConflict(saved);
-        if (ok) {
-          const latest = await request<PegsStateRead>('/api/pegs/state');
-          if (latest.status === 200 && latest.data?.state) server = latest.data.state;
+
+    let changed = false;
+    if (omitted) {
+      // Flush any records created while offline safely via incremental POST.
+      const queuedCreates = readOfflineRecordQueue();
+      if (queuedCreates.length > 0) {
+        const remaining: PegsRecord[] = [];
+        for (const rec of queuedCreates) {
+          try {
+            const headers: Record<string, string> = {
+              'content-type': 'application/json',
+              'x-pegs-revision': String(revision)
+            };
+            const res = await request<{ revision?: number; counts?: ImportCounts }>('/api/pegs/records/create', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ record: rec })
+            });
+            if ((res.status === 200 || res.status === 201) && res.data && Number.isFinite(Number(res.data.revision))) {
+              revision = Number(res.data.revision);
+              totalRecords = res.data.counts?.records ?? totalRecords + 1;
+              recentRecordPreview = [rec, ...recentRecordPreview.filter(item => item.id !== rec.id)].slice(0, 20);
+            } else {
+              remaining.push(rec);
+            }
+          } catch {
+            remaining.push(rec);
+          }
+        }
+        writeOfflineRecordQueue(remaining);
+      }
+
+      const merged = mergeWithLocal({ ...server, records: [] });
+      changed = !samePegsData({ ...server, records: [] }, { ...merged, records: [] });
+      if (changed) {
+        const patchBody: Record<string, unknown> = { ...merged };
+        delete patchBody.records;
+        const saved = await sendPut('/api/pegs/state', patchBody);
+        if (saved.status === 200 && saved.data?.state) {
+          const next = saved.data.state as PegsState;
+          totalRecords = (saved.data.counts as ImportCounts | undefined)?.records ?? totalRecords;
+          server = next.records.length > 20 ? { ...next, records: next.records.slice(0, 20) } : next;
+          revision = server.revision;
         }
       }
+      writeLocalState(server, { omitted: true, totalRecords });
+    } else {
+      writeOfflineRecordQueue([]);
+      const merged = mergeWithLocal(server);
+      changed = !samePegsData(server, merged);
+      if (changed) {
+        const saved = await sendPut('/api/pegs/state', merged);
+        if (saved.status === 200 && saved.data?.state) {
+          server = saved.data.state as PegsState;
+          revision = server.revision;
+        } else if (saved.status === 409 || saved.status === 428) {
+          const ok = await reconcileConflict(saved);
+          if (ok) {
+            const latest = await request<PegsStateRead>('/api/pegs/state?summary=1');
+            if (latest.status === 200 && latest.data?.state) {
+              server = latest.data.state;
+              omitted = Boolean(latest.data.recordsOmitted);
+              totalRecords = latest.data.counts?.records ?? server.records.length;
+            }
+          }
+        }
+      }
+      writeLocalState(server, { omitted, totalRecords });
     }
-    writeLocalState(server);
+
     enabled = true;
     openChannel();
     if (typeof window !== 'undefined') window.addEventListener('online', retryPendingSync);
@@ -675,12 +811,98 @@ export async function hydratePegsFromServer(): Promise<HydrationResult> {
 interface PegsStateRead {
   state: PegsState;
   status: string;
+  counts?: ImportCounts;
+  recordsOmitted?: boolean;
 }
 
 /* ---------------- write mirrors ---------------- */
 
 export function getAuthoritativeRecords(): PegsRecord[] | null {
   return authoritativeRecords;
+}
+
+export function getRecordSummary(): { omitted: boolean; total: number; recent: PegsRecord[] } {
+  return {
+    omitted: recordsOmitted,
+    total: authoritativeRecordCount,
+    recent: recentRecordPreview
+  };
+}
+
+async function postIncrementalRecord<T extends Record<string, unknown>>(
+  endpoint: '/api/pegs/records/create' | '/api/pegs/records/archive' | '/api/pegs/records/delete',
+  payload: Record<string, unknown>
+): Promise<T> {
+  await flushPegsSync();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (!revisionKnown) {
+      const latest = await request<PegsStateRead>('/api/pegs/state?summary=1');
+      if (latest.status === 200 && latest.data?.state) {
+        revision = latest.data.state.revision;
+        revisionKnown = true;
+      }
+    }
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (revisionKnown) headers['x-pegs-revision'] = String(revision);
+    const response = await request<Record<string, unknown>>(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    if (response.status >= 200 && response.status < 300 && response.data) {
+      const nextRev = Number(response.data.revision);
+      if (Number.isFinite(nextRev)) {
+        revision = nextRev;
+        revisionKnown = true;
+      }
+      const nextCount = Number((response.data.counts as ImportCounts | undefined)?.records);
+      if (Number.isFinite(nextCount)) authoritativeRecordCount = nextCount;
+      broadcast('state-changed');
+      report('synced');
+      return response.data as T;
+    }
+    if ((response.status === 409 || response.status === 428) && response.data) {
+      const serverRev = Number(response.data.revision);
+      if (Number.isFinite(serverRev)) {
+        revision = serverRev;
+        revisionKnown = true;
+        continue;
+      }
+    }
+    const errMsg = typeof response.data?.error === 'string' ? response.data.error : `Record update failed (${response.status}).`;
+    throw new Error(errMsg);
+  }
+  throw new SyncConflictError('Another tab saved first. Retry the record change.');
+}
+
+export async function syncRecordCreate(record: PegsRecord): Promise<PegsRecord> {
+  const result = await postIncrementalRecord<{ record?: PegsRecord; counts?: ImportCounts }>('/api/pegs/records/create', { record });
+  const saved = result.record ?? record;
+  recentRecordPreview = [saved, ...recentRecordPreview.filter(item => item.id !== saved.id)].slice(0, 20);
+  if (authoritativeRecords) {
+    authoritativeRecords = [saved, ...authoritativeRecords.filter(item => item.id !== saved.id)];
+  }
+  return saved;
+}
+
+export async function syncRecordArchive(id: string, archived: boolean): Promise<PegsRecord | null> {
+  const result = await postIncrementalRecord<{ record?: PegsRecord }>('/api/pegs/records/archive', { id, archived });
+  const updated = result.record ?? null;
+  if (updated) {
+    recentRecordPreview = recentRecordPreview.map(item => (item.id === updated.id ? updated : item));
+    if (authoritativeRecords) {
+      authoritativeRecords = authoritativeRecords.map(item => (item.id === updated.id ? updated : item));
+    }
+  }
+  return updated;
+}
+
+export async function syncRecordDelete(id: string): Promise<void> {
+  await postIncrementalRecord<{ deleted?: boolean }>('/api/pegs/records/delete', { id });
+  recentRecordPreview = recentRecordPreview.filter(item => item.id !== id);
+  if (authoritativeRecords) {
+    authoritativeRecords = authoritativeRecords.filter(item => item.id !== id);
+  }
 }
 
 export function syncGrowthRecords(records: unknown[]): void {

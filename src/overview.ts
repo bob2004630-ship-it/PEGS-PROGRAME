@@ -17,6 +17,7 @@ import { LocalGrowthInsightRepository } from './growth-insight-store.js';
 import { LocalTasksRepository } from './tasks-store.js';
 import type { Task } from '../shared/tasks.js';
 import { navigateStudio } from './studio.js';
+import { getRecordSummary, isServerSyncEnabled } from './pegs-sync.js';
 
 const copyEn = {
   eyebrow: 'PEGS / GROWTH OVERVIEW',
@@ -201,9 +202,13 @@ class OverviewView {
   }
 
   private async refresh(): Promise<void> {
+    const summary = getRecordSummary();
+    const useSummary = isServerSyncEnabled() && summary.omitted;
     const [treeResult, records, insights, tasksResult] = await Promise.all([
       this.treeRepository.loadTree(),
-      this.growthRepository.load(),
+      useSummary
+        ? Promise.resolve({ records: summary.recent, status: 'ok' as const, dropped: 0 })
+        : this.growthRepository.load(),
       this.insightRepository.load(),
       this.tasksRepository.load()
     ]);
@@ -214,7 +219,7 @@ class OverviewView {
     this.stats = {
       skills: scored.length,
       average: averageScore(scored.map(node => node.score)),
-      records: records.records.length,
+      records: useSummary ? summary.total : records.records.length,
       domains: new Set(scored.map(node => node.domain).filter(Boolean)).size,
       top: top && top.score !== null ? { name: top.name, score: top.score } : null
     };

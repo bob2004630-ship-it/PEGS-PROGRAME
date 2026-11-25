@@ -353,6 +353,7 @@ class SkillTreeView {
   private search = '';
   private busy = false;
   private notice: string | null = null;
+  private returnToArchive: { recordId: string; title: string } | null = null;
   private recentBadges = new Map<string, 'new' | 'updated'>();
   private configState: 'checking' | 'on' | 'off' | 'offline' = 'checking';
   private configLabel = '';
@@ -482,6 +483,26 @@ class SkillTreeView {
       this.deleteArmed = false;
     });
 
+    document.addEventListener('pegs:select-skill', event => {
+      const payload = (event as CustomEvent<string | { id?: string; fromRecordId?: string; fromTitle?: string }>).detail;
+      const nodeId = typeof payload === 'string' ? payload : payload?.id;
+      if (!nodeId) return;
+      const targetNode = this.tree.nodes.find(item => item.id === nodeId);
+      if (targetNode) {
+        for (const ancestor of nodePath(this.tree, targetNode)) {
+          this.collapsed.delete(ancestor.id);
+        }
+      }
+      this.selectedId = nodeId;
+      this.returnToArchive =
+        typeof payload === 'object' && payload?.fromRecordId
+          ? { recordId: payload.fromRecordId, title: payload.fromTitle ?? '' }
+          : null;
+      this.search = '';
+      this.refs.search.value = '';
+      this.render();
+      this.refs.list.querySelector<HTMLElement>(`.st-node[data-id="${nodeId}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
     document.addEventListener('pegs:extract-skills', event => {
       const detail = (event as CustomEvent<{ recordId?: string; content?: string; createdAt?: string; category?: string }>).detail;
       if (!detail || !detail.content) return;
@@ -749,6 +770,28 @@ class SkillTreeView {
     }
 
     const path = nodePath(this.tree, node);
+    const backBar = this.returnToArchive
+      ? (() => {
+          const origin = this.returnToArchive;
+          const wrap = element('div', 'pegs-archive-return');
+          const backBtn = element(
+            'button',
+            'pegs-archive-return-btn',
+            getLocale() === 'zh' ? '← 返回成长档案详情' : '← Back to Growth Archive'
+          );
+          backBtn.type = 'button';
+          backBtn.addEventListener('click', () => {
+            this.returnToArchive = null;
+            this.renderDetail();
+            navigateStudio('growth');
+            document.dispatchEvent(new CustomEvent<string>('pegs:open-record-detail', { detail: origin.recordId }));
+          });
+          wrap.append(backBtn);
+          if (origin.title) wrap.append(element('span', 'pegs-archive-return-note', origin.title));
+          return wrap;
+        })()
+      : null;
+
     const head = element('div', 'st-detail-head');
     const headTop = element('div', 'st-detail-title');
     headTop.append(element('span', 'st-detail-level', node.score === null ? '—' : fill(text('level'), { level: rubricLevel(node.score).level })));
@@ -870,7 +913,11 @@ class SkillTreeView {
     }
     actions.append(dangerRow);
 
-    this.refs.detail.replaceChildren(head, scoreBox, pathLine, aliases, sources, history, actions);
+    this.refs.detail.replaceChildren(
+      ...(backBar
+        ? [backBar, head, scoreBox, pathLine, aliases, sources, history, actions]
+        : [head, scoreBox, pathLine, aliases, sources, history, actions])
+    );
   }
 
   private async handleDetailClick(event: MouseEvent): Promise<void> {

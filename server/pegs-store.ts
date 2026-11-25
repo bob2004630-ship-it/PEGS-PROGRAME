@@ -447,6 +447,12 @@ export class PegsFileStore {
   private readonly explicitDir?: string;
   /** One promise chain: every mutation is applied in order, never concurrently. */
   private chain: Promise<void> = Promise.resolve();
+  private cachedRead: {
+    statePath: string;
+    mtimeMs: number;
+    size: number;
+    read: PegsStateRead;
+  } | null = null;
 
   constructor(
     dir?: string,
@@ -612,11 +618,33 @@ export class PegsFileStore {
   }
 
   private async readStateLocked(): Promise<PegsStateRead> {
-    let raw: string;
+    const currentPath = this.statePath;
+    let fileStat: { mtimeMs: number; size: number };
     try {
-      raw = await fs.readFile(this.statePath, 'utf8');
+      fileStat = await fs.stat(currentPath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.cachedRead = null;
+        return { state: createEmptyState(), status: 'empty', dropped: 0, dataDir: this.dataDir };
+      }
+      throw error;
+    }
+
+    if (
+      this.cachedRead &&
+      this.cachedRead.statePath === currentPath &&
+      this.cachedRead.mtimeMs === fileStat.mtimeMs &&
+      this.cachedRead.size === fileStat.size
+    ) {
+      return this.cachedRead.read;
+    }
+
+    let raw: string;
+    try {
+      raw = await fs.readFile(currentPath, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.cachedRead = null;
         return { state: createEmptyState(), status: 'empty', dropped: 0, dataDir: this.dataDir };
       }
       throw error;
@@ -626,16 +654,27 @@ export class PegsFileStore {
     try {
       parsed = JSON.parse(raw);
     } catch {
+      this.cachedRead = null;
       return this.recoverState(raw);
     }
     const normalized = normalizePegsState(parsed);
-    if (!normalized.recognized) return this.recoverState(raw);
-    return {
+    if (!normalized.recognized) {
+      this.cachedRead = null;
+      return this.recoverState(raw);
+    }
+    const result: PegsStateRead = {
       state: normalized.state,
       status: isPegsStateEmpty(normalized.state) ? 'empty' : 'ok',
       dropped: normalized.dropped,
       dataDir: this.dataDir
     };
+    this.cachedRead = {
+      statePath: currentPath,
+      mtimeMs: fileStat.mtimeMs,
+      size: fileStat.size,
+      read: result
+    };
+    return result;
   }
 
   private async writeStateLocked(value: unknown): Promise<PegsState> {
@@ -652,7 +691,24 @@ export class PegsFileStore {
     await fs.mkdir(this.dataDir, { recursive: true });
     await this.backupCurrentState();
     await this.recordMigration(state);
-    await atomicWrite(this.statePath, JSON.stringify(state, null, 2));
+    const encoded = state.records.length > 500 ? JSON.stringify(state) : JSON.stringify(state, null, 2);
+    await atomicWrite(this.statePath, encoded);
+    try {
+      const nextStat = await fs.stat(this.statePath);
+      this.cachedRead = {
+        statePath: this.statePath,
+        mtimeMs: nextStat.mtimeMs,
+        size: nextStat.size,
+        read: {
+          state,
+          status: isPegsStateEmpty(state) ? 'empty' : 'ok',
+          dropped: normalized.dropped,
+          dataDir: this.dataDir
+        }
+      };
+    } catch {
+      this.cachedRead = null;
+    }
     return state;
   }
 

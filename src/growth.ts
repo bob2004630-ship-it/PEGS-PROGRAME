@@ -901,6 +901,11 @@ class GrowthView {
     });
 
     document.addEventListener('pegs:growth-analyses', () => void this.loadPage());
+    document.addEventListener('pegs:open-record-detail', event => {
+      const idOrKey = (event as CustomEvent<string>).detail;
+      if (!idOrKey) return;
+      void this.openDetailModal(idOrKey);
+    });
     document.addEventListener('pegs:growth-analysis-state', event => {
       const detail = (event as CustomEvent<{ recordId: string; running: boolean }>).detail;
       if (!detail || !detail.recordId) return;
@@ -1013,7 +1018,11 @@ class GrowthView {
   }
 
   private async refresh(): Promise<void> {
-    this.loadResult = await this.repository.load();
+    if (!isServerSyncEnabled()) {
+      this.loadResult = await this.repository.load();
+    } else {
+      this.loadResult = { records: [], status: 'ok', dropped: 0 };
+    }
     await this.loadPage();
     this.renderStorageState();
     document.dispatchEvent(new CustomEvent('pegs:growth-changed'));
@@ -1456,10 +1465,14 @@ class GrowthView {
 
     if (action === 'archive' || action === 'unarchive') {
       const archived = action === 'archive';
-      await this.repository.setArchive(record.id, archived);
-      this.savedAt = new Date().toISOString();
-      await this.loadPage();
-      this.dispatchToast(text(archived ? 'toastArchived' : 'toastUnarchived'));
+      try {
+        await this.repository.setArchive(record.id, archived);
+        this.savedAt = new Date().toISOString();
+        await this.loadPage();
+        this.dispatchToast(text(archived ? 'toastArchived' : 'toastUnarchived'));
+      } catch (error) {
+        this.showError(this.describeFailure(error, 'toastSaveFailed'));
+      }
       return;
     }
     if (action === 'skills') {
@@ -1599,7 +1612,15 @@ class GrowthView {
         chip.addEventListener('click', () => {
           this.closeDetailModal();
           navigateStudio('knowledge');
-          document.dispatchEvent(new CustomEvent<string>('pegs:select-knowledge', { detail: entity.id }));
+          document.dispatchEvent(
+            new CustomEvent('pegs:select-knowledge', {
+              detail: {
+                id: entity.id,
+                fromRecordId: item.recordId,
+                fromTitle: item.title || fallbackTitle(item.content)
+              }
+            })
+          );
         });
         chips.append(chip);
       }
@@ -1631,6 +1652,15 @@ class GrowthView {
         chip.addEventListener('click', () => {
           this.closeDetailModal();
           navigateStudio('skills');
+          document.dispatchEvent(
+            new CustomEvent('pegs:select-skill', {
+              detail: {
+                id: skill.id,
+                fromRecordId: item.recordId,
+                fromTitle: item.title || fallbackTitle(item.content)
+              }
+            })
+          );
         });
         chips.append(chip);
       }
@@ -1684,11 +1714,15 @@ class GrowthView {
       archBtn.type = 'button';
       archBtn.addEventListener('click', async () => {
         const nextArchived = !item.archivedAt;
-        await this.repository.setArchive(rec.id, nextArchived);
-        this.savedAt = new Date().toISOString();
-        await this.loadPage();
-        this.closeDetailModal();
-        this.dispatchToast(text(nextArchived ? 'toastArchived' : 'toastUnarchived'));
+        try {
+          await this.repository.setArchive(rec.id, nextArchived);
+          this.savedAt = new Date().toISOString();
+          await this.loadPage();
+          this.closeDetailModal();
+          this.dispatchToast(text(nextArchived ? 'toastArchived' : 'toastUnarchived'));
+        } catch (error) {
+          this.showError(this.describeFailure(error, 'toastSaveFailed'));
+        }
       });
       foot.append(archBtn);
     }

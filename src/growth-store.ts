@@ -7,7 +7,16 @@
  * (SELECT / INSERT / DELETE behind the same three methods) without touching the UI.
  */
 
-import { getAuthoritativeRecords, syncGrowthRecords } from './pegs-sync.js';
+import {
+  getAuthoritativeRecords,
+  getRecordSummary,
+  isServerSyncEnabled,
+  rememberOfflineRecordCreate,
+  syncGrowthRecords,
+  syncRecordArchive,
+  syncRecordCreate,
+  syncRecordDelete
+} from './pegs-sync.js';
 
 export const GROWTH_STORAGE_KEY = 'pegs.growth.records.v1';
 export const GROWTH_SCHEMA_VERSION = 1;
@@ -196,7 +205,7 @@ export function sanitizeGrowthRecord(value: unknown): GrowthRecord | null {
   const iso = new Date(timestamp).toISOString();
   const title = cleanTitle(raw.title);
   const occurredAt = cleanIso(raw.occurredAt);
-  const date = cleanDate(raw.date) ?? (occurredAt ? occurredAt.slice(0, 10) : iso.slice(0, 10));
+  const date = cleanDate(raw.date) ?? (occurredAt ? localDateOf(new Date(occurredAt)) : localDateOf(new Date(timestamp)));
   const tags = normalizeGrowthTags(raw.tags);
   const archivedAt = raw.archivedAt === null ? null : cleanIso(raw.archivedAt);
   const updatedAt = cleanIso(raw.updatedAt);
@@ -306,11 +315,6 @@ export class LocalGrowthRepository implements GrowthRepository {
     if (!check.ok) throw new GrowthStorageError('invalid', `Growth content rejected: ${check.reason}`);
     if (!isGrowthCategory(input.category)) throw new GrowthStorageError('invalid', 'Unknown growth category');
 
-    const current = this.read();
-    if (current.status === 'unavailable') {
-      throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
-    }
-
     const createdAt = now.toISOString();
     const occurredAt = occurredAtFor(input.date, now);
     const date = cleanDate(input.date) ?? localDateOf(now);
@@ -326,13 +330,30 @@ export class LocalGrowthRepository implements GrowthRepository {
       occurredAt
     };
     if (tags) record.tags = tags;
+
+    if (this.key === GROWTH_STORAGE_KEY && isServerSyncEnabled()) {
+      const saved = await syncRecordCreate(record);
+      return saved;
+    }
+
+    const current = this.read();
+    if (current.status === 'unavailable') {
+      throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
+    }
+
     const next = [record, ...current.records].slice(0, GROWTH_MAX_RECORDS);
     this.write(next);
+    if (this.key === GROWTH_STORAGE_KEY) rememberOfflineRecordCreate(record);
     syncGrowthRecords(next);
     return record;
   }
 
   async setArchive(id: string, archived: boolean, now = new Date()): Promise<GrowthRecord[]> {
+    if (this.key === GROWTH_STORAGE_KEY && isServerSyncEnabled()) {
+      await syncRecordArchive(id, archived);
+      return getAuthoritativeRecords() ?? getRecordSummary().recent;
+    }
+
     const current = this.read();
     if (current.status === 'unavailable') {
       throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
@@ -357,6 +378,11 @@ export class LocalGrowthRepository implements GrowthRepository {
   }
 
   async remove(id: string): Promise<GrowthRecord[]> {
+    if (this.key === GROWTH_STORAGE_KEY && isServerSyncEnabled()) {
+      await syncRecordDelete(id);
+      return getAuthoritativeRecords() ?? getRecordSummary().recent;
+    }
+
     const current = this.read();
     if (current.status === 'unavailable') {
       throw new GrowthStorageError('unavailable', 'localStorage is not available in this browser');
@@ -368,15 +394,26 @@ export class LocalGrowthRepository implements GrowthRepository {
   }
 
   async exportBackup(): Promise<string> {
-    const current = this.read();
+    let records = this.read().records;
+    if (this.key === GROWTH_STORAGE_KEY && isServerSyncEnabled() && getRecordSummary().omitted) {
+      try {
+        const res = await fetch('/api/pegs/records', { cache: 'no-store' });
+        if (res.ok) {
+          const payload = (await res.json()) as { records?: GrowthRecord[] };
+          if (Array.isArray(payload.records)) records = payload.records;
+        }
+      } catch {
+        /* fallback cleanly to available records */
+      }
+    }
     return JSON.stringify(
       {
         app: 'PEGS',
         schemaVersion: GROWTH_SCHEMA_VERSION,
         storageKey: this.key,
         exportedAt: new Date().toISOString(),
-        count: current.records.length,
-        records: current.records
+        count: records.length,
+        records
       },
       null,
       2

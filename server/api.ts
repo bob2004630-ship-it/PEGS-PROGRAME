@@ -11,7 +11,8 @@ import { GROWTH_SKILL_KEYS } from '../shared/growth-analysis.js';
 import { extractSkills, SKILL_EXTRACTION_MAX_TEXT, type KnownSkillHint } from './skill-extraction.js';
 import { extractKnowledge, KNOWLEDGE_EXTRACTION_MAX_CHARS, type KnownEntityHint } from './knowledge-extraction.js';
 import { pegsStore, stateCounts } from './pegs-store.js';
-import type { PegsCategory, PegsState } from '../shared/pegs-state.js';
+import { isPegsStateEmpty, type PegsCategory, type PegsState } from '../shared/pegs-state.js';
+import { sanitizeGrowthRecord } from '../src/growth-store.js';
 import {
   getGrowthRecordDetail,
   normalizeArchiveScope,
@@ -225,7 +226,17 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       outcome.ok ? null : json(res, outcome.status, outcome.body);
 
     if (url.pathname === '/api/pegs/state' && req.method === 'GET') {
-      return json(res, 200, await pegsStore.readState());
+      const read = await pegsStore.readState();
+      if (url.searchParams.get('summary') === '1' && !isPegsStateEmpty(read.state)) {
+        const omitted = read.state.records.length > 20;
+        return json(res, 200, {
+          ...read,
+          counts: stateCounts(read.state),
+          recordsOmitted: omitted,
+          state: omitted ? { ...read.state, records: read.state.records.slice(0, 20) } : read.state
+        });
+      }
+      return json(res, 200, read);
     }
     if (url.pathname === '/api/pegs/state' && req.method === 'PUT') {
       const payload = await body<unknown>();
@@ -331,6 +342,54 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
       if (!targetRecord) return json(res, 404, { error: 'Growth record not found.' });
       return json(res, 200, {
         record: targetRecord,
+        counts: stateCounts(outcome.state),
+        revision: outcome.revision
+      });
+    }
+    if (url.pathname === '/api/pegs/records/create' && req.method === 'POST') {
+      const payload = await body<{ record?: unknown }>();
+      const candidate = sanitizeGrowthRecord(payload?.record ?? payload);
+      if (!candidate) {
+        return json(res, 400, { error: 'Valid growth record is required.' });
+      }
+      let storedRecord: PegsState['records'][number] = candidate;
+      let duplicate = false;
+      const outcome = await checkedPatch(current => {
+        const existing = current.records.find(r => r.id === candidate.id);
+        if (existing) {
+          storedRecord = existing;
+          duplicate = true;
+          return {};
+        }
+        return { records: [candidate, ...current.records] };
+      });
+      const refused = conflict(outcome);
+      if (refused) return refused;
+      if (!outcome.ok) return;
+      return json(res, duplicate ? 200 : 201, {
+        record: storedRecord,
+        duplicate,
+        counts: stateCounts(outcome.state),
+        revision: outcome.revision
+      });
+    }
+    if (url.pathname === '/api/pegs/records/delete' && req.method === 'POST') {
+      const payload = await body<{ id?: unknown }>();
+      const id = typeof payload?.id === 'string' ? payload.id.trim() : '';
+      if (!id) return json(res, 400, { error: 'Record id is required.' });
+      let found = false;
+      const outcome = await checkedPatch(current => {
+        if (!current.records.some(r => r.id === id)) return {};
+        found = true;
+        return { records: current.records.filter(r => r.id !== id) };
+      });
+      const refused = conflict(outcome);
+      if (refused) return refused;
+      if (!outcome.ok) return;
+      if (!found) return json(res, 404, { error: 'Growth record not found.' });
+      return json(res, 200, {
+        deleted: true,
+        id,
         counts: stateCounts(outcome.state),
         revision: outcome.revision
       });

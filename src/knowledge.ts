@@ -34,6 +34,7 @@ import { isAbilityNode, reclassifyFromKnowledge } from '../shared/skill-tree.js'
 import { LocalSkillTreeRepository } from './skill-tree-store.js';
 import { LocalGrowthRepository, type GrowthRecord } from './growth-store.js';
 import { rememberDeletedKnowledge } from './pegs-sync.js';
+import { navigateStudio } from './studio.js';
 import {
   DEFAULT_KNOWLEDGE_SETTINGS,
   LocalKnowledgeRepository,
@@ -284,6 +285,7 @@ class KnowledgeView {
   private notice: { message: string; tone: 'info' | 'error' } | null = null;
   private deleteArmed = false;
   private analysing = 0;
+  private returnToArchive: { recordId: string; title: string } | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -412,14 +414,20 @@ class KnowledgeView {
     });
     document.addEventListener('pegs:record-deleted', event => void this.handleRecordDeleted((event as CustomEvent<string>).detail));
     document.addEventListener('pegs:select-knowledge', event => {
-      const entityId = (event as CustomEvent<string>).detail;
+      const payload = (event as CustomEvent<string | { id?: string; fromRecordId?: string; fromTitle?: string }>).detail;
+      const entityId = typeof payload === 'string' ? payload : payload?.id;
       if (!entityId) return;
       this.selectedId = entityId;
+      this.returnToArchive =
+        typeof payload === 'object' && payload?.fromRecordId
+          ? { recordId: payload.fromRecordId, title: payload.fromTitle ?? '' }
+          : null;
       this.query = '';
       this.typeFilter = 'all';
       this.refs.search.value = '';
       this.refs.typeFilter.value = 'all';
       this.render();
+      this.refs.tree.querySelector<HTMLElement>(`[data-entity-id="${entityId}"]`)?.scrollIntoView({ block: 'nearest' });
     });
     document.addEventListener('pegs:growth-changed', () => void this.refreshRecords());
     document.addEventListener('pegs:skilltree-changed', () => void this.refreshTree());
@@ -766,7 +774,29 @@ class KnowledgeView {
       meta.append(element('span', 'kn-chip', value));
     }
 
-    detail.replaceChildren(typeBadge, title, pathLine, definition, meta);
+    const backBar = this.returnToArchive
+      ? (() => {
+          const origin = this.returnToArchive;
+          const wrap = element('div', 'pegs-archive-return');
+          const backBtn = element(
+            'button',
+            'pegs-archive-return-btn',
+            getLocale() === 'zh' ? '← 返回成长档案详情' : '← Back to Growth Archive'
+          );
+          backBtn.type = 'button';
+          backBtn.addEventListener('click', () => {
+            this.returnToArchive = null;
+            this.renderDetail();
+            navigateStudio('growth');
+            document.dispatchEvent(new CustomEvent<string>('pegs:open-record-detail', { detail: origin.recordId }));
+          });
+          wrap.append(backBtn);
+          if (origin.title) wrap.append(element('span', 'pegs-archive-return-note', origin.title));
+          return wrap;
+        })()
+      : null;
+
+    detail.replaceChildren(...(backBar ? [backBar, typeBadge, title, pathLine, definition, meta] : [typeBadge, title, pathLine, definition, meta]));
 
     if (entity.aliases.length > 0) {
       detail.append(

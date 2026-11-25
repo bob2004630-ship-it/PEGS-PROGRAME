@@ -8,6 +8,8 @@ import test from 'node:test';
 import { handleApiRequest } from '../server/api.js';
 import { PegsFileStore } from '../server/pegs-store.js';
 import { getGrowthRecordDetail, queryGrowthArchive } from '../shared/growth-archive.js';
+import { mergePegsState } from '../shared/pegs-merge.js';
+import { sanitizeGrowthRecord } from '../src/growth-store.js';
 import { GROWTH_ANALYSIS_RESULT_VERSION, type GrowthAnalysis } from '../shared/growth-analysis.js';
 import { KNOWLEDGE_EXTRACTION_VERSION, createEmptyKnowledge } from '../shared/knowledge.js';
 import { createEmptyState, type PegsRecord, type PegsState } from '../shared/pegs-state.js';
@@ -446,6 +448,268 @@ test('HTTP archive API supports server-side pagination, detail view, archive/res
   } finally {
     if (previousEnv === undefined) delete process.env.PEGS_DATA_DIR;
     else process.env.PEGS_DATA_DIR = previousEnv;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('local calendar backfill, special characters, pending/rejected AI filter, and stable pagination tie-breaking', () => {
+  // Backfilling missing `date` on older records uses local calendar day instead of UTC slice
+  const created = new Date(2026, 10, 25, 0, 15, 0); // 2026-11-25 00:15 local
+  const sanitized = sanitizeGrowthRecord({
+    id: 'rec_local_tz',
+    content: 'C++/DMA [SPI] 特殊符号与中文检索验证',
+    category: 'learning',
+    createdAt: created.toISOString()
+  });
+  assert.ok(sanitized);
+  assert.equal(sanitized.date, '2026-11-25');
+
+  const state = createEmptyState();
+  // 25 records with identical timestamp: stable ID tie-breaker prevents duplicates/skips across page boundary
+  const sharedIso = '2025-06-15T08:00:00.000Z';
+  for (let i = 0; i < 25; i += 1) {
+    state.records.push({
+      id: `rec_tie_${String(i).padStart(2, '0')}`,
+      title: i === 7 ? 'C++/DMA [SPI] 驱动核验' : `同时间戳条目 #${i}`,
+      content: i === 7 ? '验证 [SPI] 总线与 C++/DMA 缓冲区边界。' : `基础内容 ${i}`,
+      category: 'learning',
+      source: 'learning',
+      date: '2025-06-15',
+      occurredAt: sharedIso,
+      createdAt: sharedIso
+    });
+  }
+  // Pending & rejected findings must NOT pollute confirmed knowledge keyword search
+  state.analyses.push({
+    id: 'anl_tie_0',
+    recordId: 'rec_tie_00',
+    resultVersion: GROWTH_ANALYSIS_RESULT_VERSION,
+    model: 'test',
+    provider: 'test',
+    analyzedAt: sharedIso,
+    summary: 'summary',
+    findings: [
+      {
+        id: 'f_pending',
+        name: 'PendingOnlyCandidate',
+        skillKey: null,
+        domain: '待确认域',
+        knowledgePoints: ['PendingSecretToken'],
+        activityType: 'learning',
+        evidenceQuote: '基础内容 0',
+        evidenceType: 'learning',
+        sufficiency: 'moderate',
+        sufficiencyNote: '',
+        needsVerification: false,
+        verificationHint: '',
+        quoteVerified: true
+      }
+    ],
+    decisions: [{ findingId: 'f_pending', decision: 'pending' }],
+    recordSnapshot: { content: '基础内容 0', category: 'learning', createdAt: sharedIso }
+  });
+
+  const p1 = queryGrowthArchive(state, { page: 1, pageSize: 20 });
+  const p2 = queryGrowthArchive(state, { page: 2, pageSize: 20 });
+  assert.equal(p1.items.length, 20);
+  assert.equal(p2.items.length, 5);
+  const allPagedIds = [...p1.items, ...p2.items].map(item => item.recordId);
+  assert.equal(new Set(allPagedIds).size, 25);
+
+  const specialHit = queryGrowthArchive(state, { q: 'C++/DMA [SPI]' });
+  assert.equal(specialHit.items.length, 1);
+  assert.equal(specialHit.items[0]?.recordId, 'rec_tie_07');
+
+  const pendingHit = queryGrowthArchive(state, { q: 'PendingSecretToken' });
+  assert.equal(pendingHit.items.length, 0);
+});
+
+test('incremental create/delete, ?summary=1 startup truncation, 409 conflict, idempotency, and multi-tab merge', async () => {
+  const dir = await tempDir();
+  const previousEnv = process.env.PEGS_DATA_DIR;
+  process.env.PEGS_DATA_DIR = dir;
+
+  try {
+    const store = new PegsFileStore(dir);
+    const seed = createEmptyState();
+    for (let i = 0; i < 28; i += 1) {
+      seed.records.push({
+        id: `rec_seed_${String(i).padStart(2, '0')}`,
+        content: `Seed content #${i}`,
+        category: 'learning',
+        date: '2025-01-10',
+        createdAt: `2025-01-${String((i % 20) + 1).padStart(2, '0')}T08:00:00.000Z`
+      });
+    }
+    await store.writeState(seed);
+
+    // Startup ?summary=1 omits full array (>20) while returning exact counts
+    const summaryRes = await invokeApi('GET', '/api/pegs/state?summary=1');
+    assert.equal(summaryRes.status, 200);
+    const summaryJson = summaryRes.json as {
+      recordsOmitted: boolean;
+      counts: { records: number };
+      state: PegsState;
+    };
+    assert.equal(summaryJson.recordsOmitted, true);
+    assert.equal(summaryJson.counts.records, 28);
+    assert.equal(summaryJson.state.records.length, 20);
+
+    // Incremental POST /api/pegs/records/create
+    const newRec: PegsRecord = {
+      id: 'rec_inc_1',
+      title: '增量写入验证',
+      content: '单条增量接口测试，不回传全量数据。',
+      category: 'project',
+      date: '2026-11-24',
+      createdAt: '2026-11-24T10:00:00.000Z',
+      tags: ['增量']
+    };
+    const createRes = await invokeApi(
+      'POST',
+      '/api/pegs/records/create',
+      { 'content-type': 'application/json', 'x-pegs-revision': String(summaryJson.state.revision) },
+      { record: newRec }
+    );
+    assert.equal(createRes.status, 201);
+    const createJson = createRes.json as { revision: number; counts: { records: number }; duplicate: boolean };
+    assert.equal(createJson.counts.records, 29);
+    assert.equal(createJson.duplicate, false);
+
+    // Duplicate retry with same id + updated revision is idempotent (no duplicate record)
+    const dupRes = await invokeApi(
+      'POST',
+      '/api/pegs/records/create',
+      { 'content-type': 'application/json', 'x-pegs-revision': String(createJson.revision) },
+      { record: newRec }
+    );
+    assert.equal(dupRes.status, 200);
+    const dupJson = dupRes.json as { revision: number; counts: { records: number }; duplicate: boolean };
+    assert.equal(dupJson.counts.records, 29);
+    assert.equal(dupJson.duplicate, true);
+
+    // Stale revision rejected with 409
+    const staleRes = await invokeApi(
+      'POST',
+      '/api/pegs/records/delete',
+      { 'content-type': 'application/json', 'x-pegs-revision': String(summaryJson.state.revision) },
+      { id: 'rec_inc_1' }
+    );
+    assert.equal(staleRes.status, 409);
+
+    // Valid incremental delete removes record & records tombstone
+    const delRes = await invokeApi(
+      'POST',
+      '/api/pegs/records/delete',
+      { 'content-type': 'application/json', 'x-pegs-revision': String(dupJson.revision) },
+      { id: 'rec_inc_1' }
+    );
+    assert.equal(delRes.status, 200);
+    const delJson = delRes.json as { deleted: boolean; counts: { records: number } };
+    assert.equal(delJson.deleted, true);
+    assert.equal(delJson.counts.records, 28);
+
+    // Concurrent multi-tab merge preserves newer archivedAt
+    const tabA: PegsState = {
+      ...createEmptyState(),
+      records: [
+        {
+          id: 'rec_shared',
+          content: 'Shared note',
+          category: 'learning',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          archivedAt: null,
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        }
+      ]
+    };
+    const tabB: PegsState = {
+      ...createEmptyState(),
+      records: [
+        {
+          id: 'rec_shared',
+          content: 'Shared note',
+          category: 'learning',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          archivedAt: '2026-02-01T00:00:00.000Z',
+          updatedAt: '2026-02-01T00:00:00.000Z'
+        }
+      ]
+    };
+    const merged = mergePegsState(tabA, tabB, new Set());
+    assert.equal(merged.records.length, 1);
+    assert.equal(merged.records[0]?.archivedAt, '2026-02-01T00:00:00.000Z');
+  } finally {
+    if (previousEnv === undefined) delete process.env.PEGS_DATA_DIR;
+    else process.env.PEGS_DATA_DIR = previousEnv;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('V3 legacy state upgrades cleanly and corrupt state recovers tags, dates, and archive status from backup', async () => {
+  const dir = await tempDir();
+  try {
+    // Seed a legacy V3 state without occurredAt/tags/archivedAt/tasks
+    const legacyV3 = {
+      version: 3,
+      revision: 4,
+      updatedAt: '2024-06-01T10:00:00.000Z',
+      records: [
+        {
+          id: 'rec_v3_old',
+          content: 'V3 时代的历史学习记录',
+          category: 'learning',
+          createdAt: '2024-06-01T10:00:00.000Z'
+        }
+      ],
+      analyses: [],
+      goal: null,
+      insights: [],
+      skills: { tree: null, reports: [], snapshots: [] }
+    };
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, 'state.json'), JSON.stringify(legacyV3), 'utf8');
+
+    const store = new PegsFileStore(dir);
+    const loadedV3 = await store.readState();
+    assert.equal(loadedV3.status, 'ok');
+    assert.equal(loadedV3.state.records.length, 1);
+    assert.equal(loadedV3.state.records[0]?.date, '2024-06-01');
+
+    // Add V0.7.3 archived + tagged record and trigger backup on subsequent write
+    const nextState: PegsState = {
+      ...loadedV3.state,
+      records: [
+        ...loadedV3.state.records,
+        {
+          id: 'rec_v73_arch',
+          title: '待恢复归档记录',
+          content: '包含标签、发生日期和归档时间。',
+          category: 'project',
+          date: '2023-11-11',
+          occurredAt: '2023-11-11T09:00:00.000Z',
+          createdAt: '2026-11-25T09:00:00.000Z',
+          tags: ['归档', '备份验证'],
+          archivedAt: '2026-11-25T10:00:00.000Z',
+          updatedAt: '2026-11-25T10:00:00.000Z'
+        }
+      ]
+    };
+    await store.writeState(nextState);
+    // Second write writes `nextState` into rolling backup before updating
+    await store.writeState({ ...nextState, goal: { text: 'Backup checkpoint', updatedAt: new Date().toISOString() } });
+
+    // Corrupt primary state.json and verify automatic recovery restores tags & archive state intact
+    await fs.writeFile(store.statePath, '{corrupted_json', 'utf8');
+    const recovered = await store.readState();
+    assert.equal(recovered.status, 'recovered');
+    assert.equal(recovered.state.records.length, 2);
+    const arch = recovered.state.records.find(r => r.id === 'rec_v73_arch');
+    assert.ok(arch);
+    assert.deepEqual(arch.tags, ['归档', '备份验证']);
+    assert.equal(arch.date, '2023-11-11');
+    assert.equal(arch.archivedAt, '2026-11-25T10:00:00.000Z');
+  } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

@@ -202,20 +202,24 @@ class PreferencesView {
 
   private async loadServerInfo(): Promise<void> {
     try {
-      const res = await fetch('/api/pegs/state', { cache: 'no-store' });
+      const res = await fetch('/api/pegs/state?summary=1', { cache: 'no-store' });
       if (!res.ok) throw new Error('offline');
-      const data = (await res.json()) as { state?: PegsState; dataDir?: string };
+      const data = (await res.json()) as {
+        state?: PegsState;
+        dataDir?: string;
+        counts?: { records?: number; tasks?: number; knowledgeEntities?: number; treeNodes?: number; insights?: number };
+      };
       if (data.state) {
         this.serverInfo = {
           available: true,
           dataDir: data.dataDir || 'PEGS/data',
           revision: data.state.revision,
           version: data.state.version,
-          records: data.state.records.length,
-          tasks: data.state.tasks?.tasks.length ?? 0,
-          knowledge: data.state.knowledge?.entities.length ?? 0,
-          skills: data.state.skills?.tree?.nodes.length ?? 0,
-          insights: data.state.insights.length,
+          records: data.counts?.records ?? data.state.records.length,
+          tasks: data.counts?.tasks ?? data.state.tasks?.tasks.length ?? 0,
+          knowledge: data.counts?.knowledgeEntities ?? data.state.knowledge?.entities.length ?? 0,
+          skills: data.counts?.treeNodes ?? data.state.skills?.tree?.nodes.length ?? 0,
+          insights: data.counts?.insights ?? data.state.insights.length,
           state: data.state
         };
         return;
