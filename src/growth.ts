@@ -54,7 +54,7 @@ const copyEn = {
   eyebrow: 'GROWTH RECORD / UNIFIED INTAKE & ARCHIVE',
   title: 'Log what you learn',
   intro:
-    'Write a learning note, paste an AI capability report or import a Markdown/TXT file here. PEGS keeps your full history searchable, paginated, and archivable without losing AI analyses or knowledge links.',
+    'Log learning notes, AI reports, or import Markdown/TXT. Filter across years by occurred or created time, browse by page, and archive anytime.',
   composerLabel: 'NEW ENTRY',
   titleLabel: 'TITLE (OPTIONAL)',
   titlePlaceholder: 'e.g. SPI timing practice, DeepSeek capability review',
@@ -186,7 +186,7 @@ const copyZh: Record<CopyKey, string> = {
   eyebrow: '成长记录 / 写作与长期档案',
   title: '记录每一次成长',
   intro:
-    '在这里记录学习心得、能力报告或导入 Markdown/TXT。支持分页浏览、按经历发生时间与创建时间跨年检索、手动归档及关联知识/能力详情查看。',
+    '记录学习心得、能力报告，或导入 Markdown/TXT。支持按发生时间 / 创建时间跨年筛选、分页浏览与归档。',
   composerLabel: '新建记录',
   titleLabel: '记录标题（可选）',
   titlePlaceholder: '例如：SPI 时序练习、DeepSeek 能力评估',

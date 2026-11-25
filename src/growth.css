@@ -8,7 +8,7 @@
 }
 
 .growth-intro {
-  max-width: 360px;
+  max-width: 460px;
   margin: 0;
   font-size: var(--fs-body-sm);
   line-height: 1.8;
@@ -112,9 +112,14 @@
   border: 1px solid #46545e;
   background: #18232c;
   color: #fff;
+  color-scheme: dark;
   padding: 10px 12px;
   font: var(--fs-ui) var(--mono);
   outline: none;
+}
+.growth-select option {
+  background: #1d3b31;
+  color: #f8f7f2;
 }
 .growth-date:focus, .growth-select:focus { border-color: var(--cyan); }
 
@@ -446,21 +451,7 @@ body.public-passport .growth { display: none; }
 }
 
 .growth-tags-input {
-  flex: 1 1 220px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid rgba(36, 72, 61, 0.16);
-  border-radius: var(--radius-sm, 8px);
-  background: var(--studio-surface, #fffdf9);
-  color: var(--studio-ink, #1f2d28);
-  font-family: var(--body);
-  font-size: 13px;
-}
-
-.growth-tags-input:focus {
-  outline: none;
-  border-color: var(--studio-primary, #24483d);
-  box-shadow: 0 0 0 3px rgba(36, 72, 61, 0.1);
+  font-size: var(--fs-ui);
 }
 
 .growth-archive-tabs {

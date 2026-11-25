@@ -16,6 +16,7 @@ import { createEmptyKnowledge, KNOWLEDGE_MAX_ENTITIES, KNOWLEDGE_MAX_RELATIONS, 
 import type { SkillTree } from './skill-tree.js';
 import { createEmptyTasksState, type TasksState } from './tasks.js';
 
+export const PEGS_APP_VERSION = 'V0.7.3';
 export const PEGS_STATE_VERSION = 4;
 export const PEGS_MEMORY_VERSION = 1;
 

@@ -8,7 +8,7 @@
   - `dev` 分支在 V0.7.2（Growth Studio 界面重构）基础上完成 **V0.7.3 成长记录长期档案管理**：
     - 成长记录服务端分页与按需查询：`GET /api/pegs/records?paged=1&...`（每页默认 `20` 条、支持切换 `50` 条，绝不全量渲染 DOM）、`GET /api/pegs/records/detail?id=...`（完整记录 + 知识图谱 + 能力树 + AI 确认知识点）及修订校验的 `POST /api/pegs/records/archive`。
     - 新增「最近记录 / 历史归档 / 全部记录」视图、手动归档与恢复（保留原文、AI 分析及用户确认结果，不改动知识图谱、能力树与长期记忆）、经历标签 `tags`、以及按年份/月份/自定义日期范围/关键词与类型来源组合筛选（明确区分经历发生时间 `date`/`occurredAt` 与创建时间 `createdAt`，变更条件后重置回第 1 页）。
-    - 记录上限由 `1000` 提升至 `20_000`（`PEGS_STATE_MAX_RECORDS`、`GROWTH_MAX_RECORDS`、`mergeRecords`），并在 `src/pegs-sync.ts` 中通过内存权威镜像规避浏览器 `localStorage` 超过 ~5MB 配额时丢失长历史记录；完全兼容 V3/V4 旧状态与原有单条/批量 AI 分析确认流程。
+    - 记录上限由 `1000` 提升至 `20_000`（`PEGS_STATE_MAX_RECORDS`、`GROWTH_MAX_RECORDS`、`mergeRecords`），并在 `src/pegs-sync.ts` 中通过内存权威镜像规避浏览器 `localStorage` 超过 ~5MB 配额时丢失长历史记录；完全兼容 V3/V4 旧状态与原有单条/批量 AI 分析确认流程；统一 `PEGS_APP_VERSION` 单一版本注入并修正深色表单原生下拉对比度与简介排版。
   - **尚未晋级 `stable`**；`stable` 仍保持 V0.6.3（`b15d362`）生产构建，真实数据未改动。
 - 代码基线：`tag v0.6.3` = `3fb902d`；`stable` 当前在 `b15d362`；`dev` 在 `318f35e`（V0.7.2）之上提交 V0.7.3。
 - 远程备份：`pegs` = 私有仓库 `bob2004630-ship-it/PEGS-PROGRAME`，已推送 `stable`、`dev`（至 `b15d362`）、`v0.6.3`。`origin`（DevTree 原库）未推送、未改动。详见第 9 节。
